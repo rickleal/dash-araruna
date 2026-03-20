@@ -1,0 +1,3079 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Diário</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #151820;
+    --surface2: #1c2030;
+    --border: #252a3a;
+    --accent: #4fffb0;
+    --accent2: #ff6b6b;
+    --accent3: #ffd166;
+    --accent4: #74b9ff;
+    --text: #e8eaf0;
+    --text-muted: #7a8299;
+    --text-dim: #4a5168;
+    --fin-color: #4fffb0;
+    --mkt-color: #a78bfa;
+    --radius: 14px;
+    --radius-sm: 8px;
+  }
+
+  :root.light {
+    --bg: #f0f2f7;
+    --surface: #ffffff;
+    --surface2: #e8eaf0;
+    --border: #d0d4e0;
+    --accent: #00a86b;
+    --accent2: #e53e3e;
+    --accent3: #d4840a;
+    --accent4: #2b6cb0;
+    --text: #1a1d2e;
+    --text-muted: #5a6070;
+    --text-dim: #9aa0b0;
+    --fin-color: #00a86b;
+    --mkt-color: #6d28d9;
+  }
+
+  .theme-toggle {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 8px 14px;
+    color: var(--text-muted);
+    font-family: 'Outfit', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .theme-toggle:hover { color: var(--text); border-color: var(--accent); }
+
+  .btn-export {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 9px 16px;
+    border-radius: var(--radius-sm);
+    font-family: 'Outfit', sans-serif;
+    font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+    letter-spacing: 0.3px;
+  }
+  .btn-export:hover { transform: translateY(-1px); }
+  .btn-export.xlsx { border-color: rgba(79,255,176,0.4); color: var(--accent); }
+  .btn-export.xlsx:hover { background: rgba(79,255,176,0.08); }
+  .btn-export.csv  { border-color: rgba(116,185,255,0.4); color: var(--accent4); }
+  .btn-export.csv:hover  { background: rgba(116,185,255,0.08); }
+
+  .export-bar {
+    display: flex; gap: 10px; align-items: center;
+    margin-bottom: 14px; flex-wrap: wrap;
+  }
+  .export-bar span {
+    font-size: 11px; font-weight: 600; letter-spacing: 1px;
+    text-transform: uppercase; color: var(--text-dim); margin-right: auto;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(79,255,176,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(79,255,176,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 32px 20px 60px; }
+
+  /* HEADER */
+  header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 40px;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .header-left h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(28px, 4vw, 42px);
+    letter-spacing: -0.5px;
+    line-height: 1.1;
+    color: var(--text);
+  }
+
+  .header-left h1 span {
+    color: var(--accent);
+    font-style: italic;
+  }
+
+  .header-left p {
+    color: var(--text-muted);
+    font-size: 14px;
+    margin-top: 6px;
+    font-weight: 300;
+  }
+
+  .date-badge {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--accent);
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+
+  /* TABS */
+  .tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 28px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 6px;
+    width: fit-content;
+  }
+
+  .tab {
+    padding: 9px 20px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    letter-spacing: 0.3px;
+  }
+
+  .tab.active {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .tab:hover:not(.active) { color: var(--text); }
+
+  /* PANELS */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* SECTION TITLE */
+  .section-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .section-label .badge-label {
+    color: var(--fin-color);
+  }
+
+  .section-label .badge-label.mkt {
+    color: var(--mkt-color);
+  }
+
+  /* FORM CARDS */
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 14px;
+    margin-bottom: 32px;
+  }
+
+  .form-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    transition: border-color 0.2s;
+  }
+
+  .form-card:focus-within {
+    border-color: rgba(79,255,176,0.3);
+  }
+
+  .form-card.mkt-card:focus-within {
+    border-color: rgba(167,139,250,0.3);
+  }
+
+  .form-card label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+  }
+
+  .input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0 14px;
+    transition: border-color 0.2s;
+  }
+
+  .input-wrap:focus-within {
+    border-color: rgba(79,255,176,0.4);
+  }
+
+  .mkt-card .input-wrap:focus-within {
+    border-color: rgba(167,139,250,0.4);
+  }
+
+  .prefix {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  .form-card input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 16px;
+    font-weight: 500;
+    padding: 13px 0;
+    width: 100%;
+  }
+
+  .form-card input::placeholder { color: var(--text-dim); }
+
+  /* SAVE BUTTON */
+  .btn-save {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    padding: 15px;
+    background: var(--accent);
+    color: #0d0f14;
+    font-family: 'Outfit', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-bottom: 40px;
+  }
+
+  .btn-save:hover { background: #6fffc0; transform: translateY(-1px); }
+  .btn-save:active { transform: translateY(0); }
+
+  .btn-save.mkt { background: var(--mkt-color); }
+  .btn-save.mkt:hover { background: #c4b5fd; }
+
+  /* OVERVIEW CARDS */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 14px;
+    margin-bottom: 32px;
+  }
+
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s, border-color 0.2s;
+  }
+
+  .kpi-card:hover { transform: translateY(-2px); border-color: rgba(79,255,176,0.2); }
+  .kpi-card.mkt:hover { border-color: rgba(167,139,250,0.2); }
+
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent);
+  }
+
+  .kpi-card.mkt::before { background: var(--mkt-color); }
+  .kpi-card.alert::before { background: var(--accent2); }
+  .kpi-card.warn::before { background: var(--accent3); }
+  .kpi-card.info::before { background: var(--accent4); }
+
+  .kpi-icon {
+    font-size: 20px;
+    margin-bottom: 12px;
+    display: block;
+  }
+
+  .kpi-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+
+  .kpi-value {
+    font-family: 'DM Mono', monospace;
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1.2;
+  }
+
+  .kpi-value.accent { color: var(--accent); }
+  .kpi-value.mkt-color { color: var(--mkt-color); }
+  .kpi-value.alert-color { color: var(--accent2); }
+  .kpi-value.warn-color { color: var(--accent3); }
+
+  /* WHATSAPP REPORT */
+  .report-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+
+  .report-header {
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .report-header span {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .btn-copy {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 7px 14px;
+    color: var(--accent);
+    font-family: 'Outfit', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.5px;
+  }
+
+  .btn-copy:hover {
+    background: rgba(79,255,176,0.08);
+    border-color: rgba(79,255,176,0.4);
+  }
+
+  .report-content {
+    padding: 24px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    line-height: 2;
+    color: var(--text);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .report-content .bold { font-weight: 700; color: var(--accent); }
+  .report-content .section { font-weight: 700; color: var(--mkt-color); }
+
+  /* HISTORY TABLE */
+  .history-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  .history-table th {
+    text-align: left;
+    padding: 12px 16px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+
+  .history-table td {
+    padding: 13px 16px;
+    border-bottom: 1px solid rgba(37,42,58,0.6);
+    color: var(--text-muted);
+    font-family: 'DM Mono', monospace;
+  }
+
+  .history-table tr:hover td { background: var(--surface2); color: var(--text); }
+
+  .history-table td:first-child { color: var(--text); font-weight: 500; }
+
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text-dim);
+  }
+
+  .empty-state .icon { font-size: 40px; margin-bottom: 12px; }
+  .empty-state p { font-size: 14px; }
+
+  /* TOAST */
+  .toast {
+    position: fixed;
+    bottom: 30px;
+    right: 30px;
+    background: var(--accent);
+    color: #0d0f14;
+    font-weight: 700;
+    font-size: 13px;
+    padding: 12px 20px;
+    border-radius: var(--radius-sm);
+    z-index: 999;
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    pointer-events: none;
+  }
+
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  /* BALANCE */
+  .balance-bar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  .balance-item { text-align: center; }
+  .balance-item .bl { font-size: 11px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px; }
+  .balance-item .bv { font-family: 'DM Mono', monospace; font-size: 20px; font-weight: 500; }
+  .bv.green { color: var(--accent); }
+  .bv.red { color: var(--accent2); }
+  .bv.yellow { color: var(--accent3); }
+
+  .balance-divider { width: 1px; height: 40px; background: var(--border); }
+
+  @media (max-width: 600px) {
+    .balance-bar { gap: 16px; justify-content: center; }
+    .balance-divider { display: none; }
+  }
+
+  /* ── PIN OVERLAY ── */
+  .pin-overlay {
+    position: fixed; inset: 0;
+    background: rgba(13,15,20,0.96);
+    backdrop-filter: blur(12px);
+    z-index: 500;
+    display: flex; align-items: center; justify-content: center;
+    animation: fadeIn .2s ease;
+  }
+  @keyframes fadeIn { from { opacity:0 } to { opacity:1 } }
+
+  .pin-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 40px 36px;
+    width: 340px;
+    text-align: center;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.6);
+    position: relative;
+  }
+
+  .pin-sector-icon { font-size: 40px; margin-bottom: 12px; }
+  .pin-sector-name {
+    font-family: 'DM Serif Display', serif;
+    font-size: 22px; color: var(--text);
+    margin-bottom: 4px;
+  }
+  .pin-hint { font-size: 12px; color: var(--text-muted); margin-bottom: 28px; }
+
+  .pin-dots {
+    display: flex; justify-content: center; gap: 12px; margin-bottom: 28px;
+  }
+  .pin-dot {
+    width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid var(--border);
+    background: transparent;
+    transition: all .15s;
+  }
+  .pin-dot.filled { background: var(--accent); border-color: var(--accent); }
+  .pin-dot.error  { background: var(--accent2); border-color: var(--accent2); animation: shake .3s; }
+
+  @keyframes shake {
+    0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)}
+  }
+
+  .pin-keypad {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+  }
+  .pin-key {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    font-size: 20px; font-weight: 600; font-family: 'DM Mono', monospace;
+    color: var(--text); cursor: pointer;
+    transition: all .12s;
+    user-select: none;
+  }
+  .pin-key:hover { background: #252a3a; transform: scale(1.04); }
+  .pin-key:active { transform: scale(0.96); }
+  .pin-key.del { font-size: 16px; color: var(--accent2); }
+  .pin-key.wide { grid-column: span 3; padding: 14px; background: rgba(79,255,176,0.08); color: var(--accent); border-color: rgba(79,255,176,0.3); }
+
+  /* ── VISUAL DASHBOARD ── */
+  .dash-header {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+
+  .dash-big {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+    position: relative; overflow: hidden;
+  }
+
+  .dash-big .glow {
+    position: absolute; top: -30px; right: -30px;
+    width: 120px; height: 120px; border-radius: 50%;
+    filter: blur(40px); opacity: 0.15; pointer-events: none;
+  }
+
+  .dash-big .db-label {
+    font-size: 11px; font-weight: 600; letter-spacing: 1.5px;
+    text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px;
+  }
+  .dash-big .db-value {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(22px, 3vw, 32px);
+    font-weight: 400; line-height: 1.1;
+  }
+  .dash-big .db-sub {
+    font-size: 12px; color: var(--text-muted); margin-top: 6px;
+  }
+  .dash-big .db-bar-wrap {
+    margin-top: 12px; background: var(--surface2);
+    border-radius: 99px; height: 4px; overflow: hidden;
+  }
+  .dash-big .db-bar {
+    height: 100%; border-radius: 99px;
+    transition: width 0.8s cubic-bezier(.34,1.56,.64,1);
+  }
+
+  .dash-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+
+  .dash-mini {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    text-align: center;
+    transition: transform .2s;
+  }
+  .dash-mini:hover { transform: translateY(-2px); }
+  .dash-mini .dm-icon { font-size: 24px; margin-bottom: 8px; }
+  .dash-mini .dm-label { font-size: 10px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px; }
+  .dash-mini .dm-value { font-family: 'DM Mono', monospace; font-size: 20px; font-weight: 500; }
+
+  .dash-agencies {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    margin-bottom: 20px;
+  }
+  .dash-agencies .ag-title {
+    font-size: 11px; font-weight: 600; letter-spacing: 1.5px;
+    text-transform: uppercase; color: var(--text-muted); margin-bottom: 16px;
+  }
+  .agency-row {
+    display: flex; align-items: center; gap: 14px; margin-bottom: 14px;
+  }
+  .agency-row:last-child { margin-bottom: 0; }
+  .agency-name { width: 90px; font-size: 13px; font-weight: 600; color: var(--text); }
+  .agency-bar-wrap { flex: 1; background: var(--surface2); border-radius: 99px; height: 8px; overflow: hidden; }
+  .agency-bar { height: 100%; border-radius: 99px; transition: width 0.8s cubic-bezier(.34,1.56,.64,1); }
+  .agency-count { width: 32px; text-align: right; font-family: 'DM Mono', monospace; font-size: 14px; font-weight: 600; }
+
+  .dash-funnel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    margin-bottom: 20px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0;
+  }
+  .funnel-step {
+    text-align: center; padding: 16px;
+    border-right: 1px solid var(--border);
+    position: relative;
+  }
+  .funnel-step:last-child { border-right: none; }
+  .funnel-step .fs-num { font-family: 'DM Mono', monospace; font-size: 36px; font-weight: 500; color: var(--mkt-color); }
+  .funnel-step .fs-label { font-size: 11px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); margin-top: 4px; }
+  .funnel-step .fs-rate { font-size: 12px; color: var(--text-dim); margin-top: 6px; font-family: 'DM Mono', monospace; }
+  .funnel-arrow {
+    position: absolute; right: -10px; top: 50%; transform: translateY(-50%);
+    color: var(--text-dim); font-size: 16px; z-index: 1;
+  }
+
+  @media (max-width: 700px) {
+    .dash-header { grid-template-columns: 1fr; }
+    .dash-row { grid-template-columns: repeat(2, 1fr); }
+    .dash-funnel { grid-template-columns: 1fr; }
+    .funnel-step { border-right: none; border-bottom: 1px solid var(--border); }
+    .funnel-step:last-child { border-bottom: none; }
+    .funnel-arrow { display: none; }
+  }
+
+
+  /* ── MOBILE RESPONSIVE ── */
+  @media (max-width: 768px) {
+    .wrapper { padding: 16px 12px 60px; }
+    header { margin-bottom: 20px; gap: 10px; }
+    .header-left h1 { font-size: 22px; }
+    .header-left p { font-size: 12px; }
+    .date-badge { font-size: 11px; padding: 8px 12px; }
+    .theme-toggle { font-size: 12px; padding: 7px 10px; }
+
+    /* Tabs scrollable */
+    .tabs {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      flex-wrap: nowrap;
+      scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab { font-size: 11px; padding: 8px 11px; white-space: nowrap; flex-shrink: 0; }
+
+    /* Forms */
+    .form-grid { grid-template-columns: 1fr; gap: 10px; }
+    .form-card { padding: 14px 16px; }
+    .form-card input { font-size: 18px; }
+    .btn-save { font-size: 13px; padding: 14px; }
+
+    /* Overview */
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .kpi-card { padding: 14px; }
+    .kpi-value { font-size: 17px; }
+    .dash-header { grid-template-columns: 1fr; }
+    .dash-row { grid-template-columns: repeat(2, 1fr); }
+    .dash-big { padding: 16px; }
+    .dash-big .db-value { font-size: 20px; }
+    .dash-big .db-sub { font-size: 11px; }
+    .dash-mini { padding: 14px; }
+    .dash-mini .dm-value { font-size: 17px; }
+    .dash-funnel { grid-template-columns: 1fr; }
+    .funnel-step { border-right: none; border-bottom: 1px solid var(--border); }
+    .funnel-step:last-child { border-bottom: none; }
+    .funnel-arrow { display: none; }
+    .funnel-step .fs-num { font-size: 28px; }
+    .agency-name { width: 70px; font-size: 12px; }
+
+    /* Report */
+    .report-content { font-size: 12px; padding: 16px; line-height: 1.8; }
+
+    /* Tables */
+    .history-table th, .history-table td { padding: 9px 8px; font-size: 11px; }
+
+    /* PIN */
+    .pin-box { width: 92vw !important; max-width: 340px; padding: 28px 20px; }
+    .pin-key { padding: 13px; font-size: 18px; }
+    .pin-sector-name { font-size: 18px; }
+
+    /* Export */
+    .export-bar { gap: 8px; }
+    .btn-export { font-size: 11px; padding: 8px 12px; }
+
+    /* Campanha */
+    #campFonteTable input { width: 65px !important; font-size: 11px; padding: 5px 6px; }
+    #retroFonteTable input { width: 60px !important; font-size: 11px; }
+    #dayDashOverlay { padding: 16px 12px; }
+    .section-label { font-size: 10px; }
+  }
+
+  @media (max-width: 400px) {
+    .kpi-grid { grid-template-columns: 1fr; }
+    .dash-row { grid-template-columns: 1fr; }
+    .tab { padding: 7px 9px; font-size: 10px; }
+    .form-card input { font-size: 16px; }
+  }
+
+</style>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js";
+    import { getFirestore, doc, setDoc, getDoc, onSnapshot, collection, getDocs, query, orderBy } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyANxYMLJ1wLMJbgNWug5QlgVJSNt36eUqI",
+      authDomain: "dashboard-araruna.firebaseapp.com",
+      projectId: "dashboard-araruna",
+      storageBucket: "dashboard-araruna.firebasestorage.app",
+      messagingSenderId: "981085368589",
+      appId: "1:981085368589:web:bcf258a3158b3d406b8044"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db  = getFirestore(app);
+
+    const TODAY = () => new Date().toLocaleDateString('pt-BR').replace(/\//g, '-');
+
+    // Save a sector to Firestore
+    window.fbSave = async function(sector, data) {
+      try {
+        const ref = doc(db, 'relatorios', TODAY());
+        await setDoc(ref, { [sector]: data, date: TODAY(), updatedAt: new Date().toISOString() }, { merge: true });
+        console.log('Firestore saved:', sector);
+      } catch(e) {
+        console.error('Firestore save error:', e);
+      }
+    };
+
+    // Load today's data from Firestore once
+    window.fbLoad = async function() {
+      try {
+        const ref  = doc(db, 'relatorios', TODAY());
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          const data = snap.data();
+          // Only load if this doc was saved today (check date field)
+          const docDate = data.date || '';
+          const todayStr = new Date().toLocaleDateString('pt-BR');
+          if (docDate && docDate !== todayStr) return; // different day — keep state zeroed
+          // Also check localStorage last_saved_date as extra guard
+          const lastSaved = localStorage.getItem('last_saved_date');
+          if (lastSaved && lastSaved !== todayStr) return; // new day not yet saved
+          if (data.com) Object.assign(state.com, data.com);
+          if (data.fin) Object.assign(state.fin, data.fin);
+          if (data.rec) Object.assign(state.rec, data.rec);
+          if (data.mkt) Object.assign(state.mkt, data.mkt);
+          fillInputs();
+          updateOverview();
+        }
+      } catch(e) {
+        console.error('Firestore load error:', e);
+      }
+    };
+
+    // Real-time listener — updates Visão Geral whenever anyone saves
+    window.fbStartListen = function() {
+      const ref = doc(db, 'relatorios', TODAY());
+      onSnapshot(ref, (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        // Only update state if this is today's data
+        const docDate = data.date || ref.id.replace(/-/g, '/');
+        const todayStr = new Date().toLocaleDateString('pt-BR');
+        if (docDate !== todayStr) return;
+        if (data.com) Object.assign(state.com, data.com);
+        if (data.fin) Object.assign(state.fin, data.fin);
+        if (data.rec) Object.assign(state.rec, data.rec);
+        if (data.mkt) Object.assign(state.mkt, data.mkt);
+        fillInputs();
+        updateOverview();
+      });
+    };
+
+    // Get all history docs ordered by date desc
+    window.fbGetHistory = async function() {
+      try {
+        const q = query(collection(db, 'relatorios'), orderBy('updatedAt', 'desc'));
+        const snap = await getDocs(q);
+        return snap.docs
+          .filter(d => !d.id.startsWith('campanha_'))
+          .map(d => {
+          const data = d.data();
+          return {
+            docId: d.id,
+            date: d.id.replace(/-/g, '/'),
+            vendido:         data.com?.vendido ?? 0,
+            entrada_pct:     data.com?.entrada_pct ?? 0,
+            ticket:          data.com?.ticket ?? 0,
+            followup:        data.com?.followup ?? 0,
+            indicacoes:      data.com?.indicacoes ?? 0,
+            reativacao:      data.com?.reativacao ?? 0,
+            caixa:           data.fin?.caixa ?? 0,
+            custo:           data.fin?.custo ?? 0,
+            tratamento:      data.rec?.tratamento ?? 0,
+            leads:           data.mkt?.leads ?? 0,
+            agendamentos:    data.mkt?.agendamentos ?? 0,
+            comparecimentos: data.mkt?.comparecimentos ?? 0,
+          };
+        });
+      } catch(e) {
+        console.error('fbGetHistory error:', e);
+        return [];
+      }
+    };
+
+    // Get single doc for editing
+    window.fbGetDoc = async function(docId) {
+      try {
+        const ref = doc(db, 'relatorios', docId);
+        const snap = await getDoc(ref);
+        return snap.exists() ? snap.data() : null;
+      } catch(e) { console.error('fbGetDoc error:', e); return null; }
+    };
+
+    // Save full doc (for edits)
+    window.fbSaveDoc = async function(docId, data) {
+      try {
+        const ref = doc(db, 'relatorios', docId);
+        await setDoc(ref, data);
+      } catch(e) { console.error('fbSaveDoc error:', e); }
+    };
+
+    // Get campanha history
+    window.fbGetCampHist = async function() {
+      try {
+        const campCol = collection(db, 'relatorios');
+        const snap = await getDocs(campCol);
+        return snap.docs
+          .filter(d => d.id.startsWith('campanha_'))
+          .sort((a,b) => b.id.localeCompare(a.id))
+          .map(d => {
+            const data = d.data();
+            const rawId = d.id.replace('campanha_','');
+            return { docId: rawId, date: rawId.replace(/-/g,'/'), ...data };
+          });
+      } catch(e) { console.error('fbGetCampHist error:', e); return []; }
+    };
+
+    // Wait for main script to be ready, then init
+    window.addEventListener('load', () => {
+      fbLoad().then(() => fbStartListen());
+    });
+  </script>
+</head>
+<body>
+<div class="wrapper">
+
+  <header>
+    <div class="header-left">
+      <h1>Relatório <span>Diário</span></h1>
+      <p>Alimentação por setor · Visão consolidada automática</p>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button class="theme-toggle" onclick="toggleTheme()" id="themeBtn">🌙 Escuro</button>
+      <div class="date-badge">
+        <div class="dot"></div>
+        <span id="currentDate">—</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('visao')">📊 Visão Geral</button>
+    <button class="tab" onclick="switchTab('comercial')">🤝 Comercial</button>
+    <button class="tab" onclick="switchTab('financeiro')">💰 Financeiro</button>
+    <button class="tab" onclick="switchTab('recepcao')">🏥 Recepção</button>
+    <button class="tab" onclick="switchTab('marketing')">📣 Marketing</button>
+    <button class="tab" onclick="switchTab('historico')">🗂 Histórico</button>
+    <button class="tab" onclick="switchTab('campanha')">⚡ Campanha</button>
+  </div>
+
+  <!-- ===== COMERCIAL ===== -->
+  <div id="tab-comercial" class="panel">
+    <div class="section-label"><span class="badge-label" style="color:var(--accent3)">Setor Comercial</span></div>
+    <div class="form-grid">
+      <div class="form-card" style="--focus-color: var(--accent3)">
+        <label>Quanto Vendeu</label>
+        <div class="input-wrap">
+          <span class="prefix">R$</span>
+          <input type="number" id="c_vendido" placeholder="0,00" step="0.01" oninput="calcEntradaPct()">
+        </div>
+      </div>
+      <div class="form-card">
+        <label>Valor de Entrada das Vendas (R$)</label>
+        <div class="input-wrap">
+          <span class="prefix">R$</span>
+          <input type="number" id="c_entrada_valor" placeholder="0,00" step="0.01" min="0" oninput="calcEntradaPct()">
+        </div>
+        <div style="margin-top:8px;font-size:12px;color:var(--text-muted)">% calculada: <span id="c_entrada_pct_display" style="color:var(--accent);font-weight:600">0%</span></div>
+      </div>
+      <div class="form-card">
+        <label>Ticket Médio</label>
+        <div class="input-wrap">
+          <span class="prefix">R$</span>
+          <input type="number" id="c_ticket" placeholder="0,00" step="0.01" min="0">
+        </div>
+      </div>
+      <div class="form-card">
+        <label>Follow-ups Feitos</label>
+        <div class="input-wrap">
+          <span class="prefix">#</span>
+          <input type="number" id="c_followup" placeholder="0" step="1" min="0">
+        </div>
+      </div>
+      <div class="form-card">
+        <label>Indicações Pegou</label>
+        <div class="input-wrap">
+          <span class="prefix">#</span>
+          <input type="number" id="c_indicacoes" placeholder="0" step="1" min="0">
+        </div>
+      </div>
+      <div class="form-card">
+        <label>Reativações (Pacientes de Volta)</label>
+        <div class="input-wrap">
+          <span class="prefix">#</span>
+          <input type="number" id="c_reativacao" placeholder="0" step="1" min="0">
+        </div>
+      </div>
+    </div>
+    <button class="btn-save" style="background:var(--accent3); color:#0d0f14" onclick="saveComercial()">
+      ✓ Salvar Dados Comerciais
+    </button>
+  </div>
+
+  <!-- ===== FINANCEIRO ===== -->
+  <div id="tab-financeiro" class="panel">
+    <div class="section-label"><span class="badge-label">Setor Financeiro</span></div>
+    <div class="form-grid">
+      <div class="form-card">
+        <label>Dinheiro que Entrou (Caixa Real)</label>
+        <div class="input-wrap">
+          <span class="prefix">R$</span>
+          <input type="number" id="f_caixa" placeholder="0,00" step="0.01">
+        </div>
+      </div>
+      <div class="form-card">
+        <label>Dinheiro que Saiu (Controle de Custo)</label>
+        <div class="input-wrap">
+          <span class="prefix">R$</span>
+          <input type="number" id="f_custo" placeholder="0,00" step="0.01">
+        </div>
+      </div>
+    </div>
+    <button class="btn-save" onclick="saveFinanceiro()">
+      ✓ Salvar Dados Financeiros
+    </button>
+  </div>
+
+  <!-- ===== RECEPÇÃO ===== -->
+  <div id="tab-recepcao" class="panel">
+    <div class="section-label"><span class="badge-label" style="color:var(--accent4)">Setor Recepção</span></div>
+    <div class="form-grid">
+      <div class="form-card">
+        <label>Tratamento Entregue (em R$)</label>
+        <div class="input-wrap">
+          <span class="prefix">R$</span>
+          <input type="number" id="r_tratamento" placeholder="0,00" step="0.01">
+        </div>
+      </div>
+      <div class="form-card">
+        <label>Indicações — Campanha Interna</label>
+        <div class="input-wrap">
+          <span class="prefix">#</span>
+          <input type="number" id="r_indicacoes_campanha" placeholder="0" step="1" min="0">
+        </div>
+      </div>
+    </div>
+    <button class="btn-save" style="background:var(--accent4)" onclick="saveRecepcao()">
+      ✓ Salvar Dados da Recepção
+    </button>
+  </div>
+
+  <!-- ===== MARKETING ===== -->
+  <div id="tab-marketing" class="panel">
+    <div class="section-label"><span class="badge-label mkt">Marketing · CRC de Lead — Totais</span></div>
+    <div class="form-grid">
+      <div class="form-card mkt-card">
+        <label>Total de Leads do Dia</label>
+        <div class="input-wrap">
+          <span class="prefix">#</span>
+          <input type="number" id="m_leads" placeholder="0" step="1" min="0">
+        </div>
+      </div>
+      <div class="form-card mkt-card">
+        <label>Agendamentos</label>
+        <div class="input-wrap">
+          <span class="prefix">#</span>
+          <input type="number" id="m_agendamentos" placeholder="0" step="1" min="0">
+        </div>
+      </div>
+      <div class="form-card mkt-card">
+        <label>Comparecimentos</label>
+        <div class="input-wrap">
+          <span class="prefix">#</span>
+          <input type="number" id="m_comparecimentos" placeholder="0" step="1" min="0">
+        </div>
+      </div>
+    </div>
+
+    <div class="section-label" style="margin-top:4px"><span class="badge-label mkt">Leads por Agência</span></div>
+    <div class="form-grid">
+      <div class="form-card mkt-card" style="border-left: 3px solid #f97316;">
+        <label>🔥 Leads Burst</label>
+        <div class="input-wrap">
+          <span class="prefix">#</span>
+          <input type="number" id="m_leads_burst" placeholder="0" step="1" min="0">
+        </div>
+      </div>
+      <div class="form-card mkt-card" style="border-left: 3px solid #22d3ee;">
+        <label>💧 Leads Gilvan</label>
+        <div class="input-wrap">
+          <span class="prefix">#</span>
+          <input type="number" id="m_leads_gilvan" placeholder="0" step="1" min="0">
+        </div>
+      </div>
+      <div class="form-card mkt-card" style="border-left: 3px solid #e879f9;">
+        <label>✨ Leads Raphael</label>
+        <div class="input-wrap">
+          <span class="prefix">#</span>
+          <input type="number" id="m_leads_raphael" placeholder="0" step="1" min="0">
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-save mkt" onclick="saveMarketing()">
+      ✓ Salvar Dados de Marketing
+    </button>
+  </div>
+
+  <!-- ===== VISÃO GERAL ===== -->
+  <div id="tab-visao" class="panel active">
+    <div class="section-label"><span class="badge-label">Dashboard</span></div>
+
+    <!-- ROW 1: Big 3 financeiros -->
+    <div class="dash-header">
+      <div class="dash-big" style="border-top: 3px solid var(--accent);">
+        <div class="glow" style="background:var(--accent)"></div>
+        <div class="db-label">💰 Vendas do Dia</div>
+        <div class="db-value" id="d_vendido" style="color:var(--accent3)">R$ —</div>
+        <div class="db-sub" id="d_entrada_sub">— % de entrada · Ticket: R$ —</div>
+        <div class="db-bar-wrap"><div class="db-bar" id="d_entrada_bar" style="background:var(--accent3); width:0%"></div></div>
+      </div>
+      <div class="dash-big" style="border-top: 3px solid var(--accent);">
+        <div class="glow" style="background:var(--accent)"></div>
+        <div class="db-label">🏦 Caixa Real</div>
+        <div class="db-value" id="d_caixa" style="color:var(--accent)">R$ —</div>
+        <div class="db-sub" id="d_saldo_sub">saldo do dia</div>
+        <div class="db-bar-wrap"><div class="db-bar" id="d_saldo_bar" style="background:var(--accent); width:0%"></div></div>
+      </div>
+      <div class="dash-big" style="border-top: 3px solid var(--accent2);">
+        <div class="glow" style="background:var(--accent2)"></div>
+        <div class="db-label">📤 Controle de Custo</div>
+        <div class="db-value" id="d_custo" style="color:var(--accent2)">R$ —</div>
+        <div class="db-sub" id="d_ticket_sub" style="visibility:hidden">—</div>
+        <div class="db-bar-wrap"><div class="db-bar" id="d_custo_bar" style="background:var(--accent2); width:0%"></div></div>
+      </div>
+    </div>
+
+    <!-- ROW 2: Mini cards comercial + recepção -->
+    <div class="dash-row">
+      <div class="dash-mini" style="border-top:2px solid var(--accent3)">
+        <div class="dm-icon">🔄</div>
+        <div class="dm-label">Reativações</div>
+        <div class="dm-value" id="d_reativacao" style="color:var(--accent3)">0</div>
+      </div>
+      <div class="dash-mini" style="border-top:2px solid var(--accent3)">
+        <div class="dm-icon">📞</div>
+        <div class="dm-label">Follow-ups</div>
+        <div class="dm-value" id="d_followup" style="color:var(--accent3)">0</div>
+      </div>
+      <div class="dash-mini" style="border-top:2px solid var(--accent4)">
+        <div class="dm-icon">💊</div>
+        <div class="dm-label">Tratamento Entregue</div>
+        <div class="dm-value" id="d_tratamento" style="color:var(--accent4); font-size:14px">R$ —</div>
+      </div>
+      <div class="dash-mini" style="border-top:2px solid var(--accent4)">
+        <div class="dm-icon">🎁</div>
+        <div class="dm-label">Indicações Campanha</div>
+        <div class="dm-value" id="d_ind_campanha" style="color:var(--accent4)">0</div>
+      </div>
+    </div>
+
+    <!-- ROW 3: Funil de marketing -->
+    <div class="dash-funnel">
+      <div class="funnel-step">
+        <div class="fs-num" id="d_leads">0</div>
+        <div class="fs-label">🎯 Leads</div>
+        <div class="fs-rate" id="d_conv_rate">conv: — %</div>
+        <span class="funnel-arrow">›</span>
+      </div>
+      <div class="funnel-step">
+        <div class="fs-num" id="d_agend">0</div>
+        <div class="fs-label">📅 Agendamentos</div>
+        <div class="fs-rate" id="d_show_rate">show: — %</div>
+        <span class="funnel-arrow">›</span>
+      </div>
+      <div class="funnel-step">
+        <div class="fs-num" id="d_comp">0</div>
+        <div class="fs-label">✅ Comparecimentos</div>
+        <div class="fs-rate">&nbsp;</div>
+      </div>
+    </div>
+
+    <!-- ROW 4: Leads por agência -->
+    <div class="dash-agencies">
+      <div class="ag-title">📣 Leads por Agência</div>
+      <div class="agency-row">
+        <div class="agency-name">🔥 Burst</div>
+        <div class="agency-bar-wrap"><div class="agency-bar" id="ag_burst_bar" style="background:#f97316; width:0%"></div></div>
+        <div class="agency-count" id="ag_burst_n" style="color:#f97316">0</div>
+      </div>
+      <div class="agency-row">
+        <div class="agency-name">💧 Gilvan</div>
+        <div class="agency-bar-wrap"><div class="agency-bar" id="ag_gilvan_bar" style="background:#22d3ee; width:0%"></div></div>
+        <div class="agency-count" id="ag_gilvan_n" style="color:#22d3ee">0</div>
+      </div>
+      <div class="agency-row">
+        <div class="agency-name">✨ Raphael</div>
+        <div class="agency-bar-wrap"><div class="agency-bar" id="ag_raphael_bar" style="background:#e879f9; width:0%"></div></div>
+        <div class="agency-count" id="ag_raphael_n" style="color:#e879f9">0</div>
+      </div>
+    </div>
+
+    <div class="section-label" style="margin-top:8px"><span class="badge-label">Relatório para WhatsApp</span></div>
+
+    <div class="report-box">
+      <div class="report-header">
+        <span>📱 Pronto para enviar</span>
+        <button class="btn-copy" onclick="copyReport()">📋 Copiar</button>
+      </div>
+      <div class="report-content" id="reportContent">
+        <!-- generated -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== HISTÓRICO ===== -->
+  <div id="tab-historico" class="panel">
+    <div class="section-label"><span class="badge-label">Histórico de Registros</span></div>
+
+    <!-- DATE SEARCH -->
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:20px;flex-wrap:wrap">
+
+      <!-- Busca por dia -->
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <div class="input-wrap" style="min-width:180px;max-width:220px">
+          <span class="prefix">📅</span>
+          <input type="date" id="dateSearch" style="flex:1;background:transparent;border:none;outline:none;color:var(--text);font-family:'Outfit',sans-serif;font-size:13px;padding:11px 0;width:100%">
+        </div>
+        <button class="btn-save" style="width:auto;padding:11px 16px;margin-bottom:0;font-size:12px" onclick="searchByDate()">🔍 Dashboard do Dia</button>
+      </div>
+
+      <div style="width:1px;height:36px;background:var(--border);flex-shrink:0"></div>
+
+      <!-- Filtro por período -->
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <div class="input-wrap" style="min-width:150px;max-width:190px">
+          <span class="prefix">De</span>
+          <input type="date" id="histPeriodStart" style="flex:1;background:transparent;border:none;outline:none;color:var(--text);font-family:'Outfit',sans-serif;font-size:13px;padding:11px 0;width:100%">
+        </div>
+        <div class="input-wrap" style="min-width:150px;max-width:190px">
+          <span class="prefix">Até</span>
+          <input type="date" id="histPeriodEnd" style="flex:1;background:transparent;border:none;outline:none;color:var(--text);font-family:'Outfit',sans-serif;font-size:13px;padding:11px 0;width:100%">
+        </div>
+        <button class="btn-save" style="width:auto;padding:11px 16px;margin-bottom:0;font-size:12px;background:var(--mkt-color)" onclick="filterHistByPeriod()">📊 Ver Período</button>
+        <button class="btn-save" style="width:auto;padding:11px 14px;margin-bottom:0;font-size:12px;background:var(--surface2);color:var(--text);border:1px solid var(--border)" onclick="fbLoadHistory()">↺ Todos</button>
+      </div>
+    </div>
+
+    <!-- DAY DASHBOARD MODAL -->
+    <div id="dayDashOverlay" style="display:none;position:fixed;inset:0;background:rgba(13,15,20,0.97);backdrop-filter:blur(12px);z-index:600;overflow-y:auto;padding:30px 20px">
+      <div style="max-width:900px;margin:0 auto">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:28px;flex-wrap:wrap;gap:12px">
+          <div>
+            <div style="font-family:'DM Serif Display',serif;font-size:28px;color:var(--text)" id="dayDashTitle">—</div>
+            <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Dashboard do dia</div>
+          </div>
+          <button onclick="closeDayDash()" style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px 18px;color:var(--text-muted);font-family:'Outfit',sans-serif;font-size:13px;cursor:pointer">✕ Fechar</button>
+        </div>
+
+        <!-- Big 3 -->
+        <div class="dash-header" style="margin-bottom:16px">
+          <div class="dash-big" style="border-top:3px solid var(--accent3)">
+            <div class="db-label">💰 Vendas do Dia</div>
+            <div class="db-value" id="dd_vendido" style="color:var(--accent3)">R$ —</div>
+            <div class="db-sub" id="dd_entrada_sub">—</div>
+            <div class="db-bar-wrap"><div class="db-bar" id="dd_entrada_bar" style="background:var(--accent3);width:0%"></div></div>
+          </div>
+          <div class="dash-big" style="border-top:3px solid var(--accent)">
+            <div class="db-label">🏦 Caixa Real</div>
+            <div class="db-value" id="dd_caixa" style="color:var(--accent)">R$ —</div>
+            <div class="db-sub" id="dd_saldo_sub">saldo do dia</div>
+            <div class="db-bar-wrap"><div class="db-bar" id="dd_saldo_bar" style="background:var(--accent);width:0%"></div></div>
+          </div>
+          <div class="dash-big" style="border-top:3px solid var(--accent2)">
+            <div class="db-label">📤 Controle de Custo</div>
+            <div class="db-value" id="dd_custo" style="color:var(--accent2)">R$ —</div>
+            <div class="db-sub" id="dd_ticket_sub">Ticket médio: R$ —</div>
+            <div class="db-bar-wrap"><div class="db-bar" id="dd_custo_bar" style="background:var(--accent2);width:0%"></div></div>
+          </div>
+        </div>
+
+        <!-- Mini cards -->
+        <div class="dash-row" style="margin-bottom:16px">
+          <div class="dash-mini" style="border-top:2px solid var(--accent3)">
+            <div class="dm-icon">🔄</div><div class="dm-label">Reativações</div>
+            <div class="dm-value" id="dd_reativacao" style="color:var(--accent3)">0</div>
+          </div>
+          <div class="dash-mini" style="border-top:2px solid var(--accent3)">
+            <div class="dm-icon">📞</div><div class="dm-label">Follow-ups</div>
+            <div class="dm-value" id="dd_followup" style="color:var(--accent3)">0</div>
+          </div>
+          <div class="dash-mini" style="border-top:2px solid var(--accent4)">
+            <div class="dm-icon">💊</div><div class="dm-label">Tratamento Entregue</div>
+            <div class="dm-value" id="dd_tratamento" style="color:var(--accent4);font-size:14px">R$ —</div>
+          </div>
+          <div class="dash-mini" style="border-top:2px solid var(--accent4)">
+            <div class="dm-icon">🎁</div><div class="dm-label">Indicações Campanha</div>
+            <div class="dm-value" id="dd_ind_campanha" style="color:var(--accent4)">0</div>
+          </div>
+        </div>
+
+        <!-- Funnel -->
+        <div class="dash-funnel" style="margin-bottom:16px">
+          <div class="funnel-step">
+            <div class="fs-num" id="dd_leads" style="color:var(--mkt-color)">0</div>
+            <div class="fs-label">🎯 Leads</div>
+            <div class="fs-rate" id="dd_conv_rate">conv: — %</div>
+            <span class="funnel-arrow">›</span>
+          </div>
+          <div class="funnel-step">
+            <div class="fs-num" id="dd_agend" style="color:var(--mkt-color)">0</div>
+            <div class="fs-label">📅 Agendamentos</div>
+            <div class="fs-rate" id="dd_show_rate">show: — %</div>
+            <span class="funnel-arrow">›</span>
+          </div>
+          <div class="funnel-step">
+            <div class="fs-num" id="dd_comp" style="color:var(--mkt-color)">0</div>
+            <div class="fs-label">✅ Comparecimentos</div>
+            <div class="fs-rate">&nbsp;</div>
+          </div>
+        </div>
+
+        <!-- Agencies -->
+        <div class="dash-agencies">
+          <div class="ag-title">📣 Leads por Agência</div>
+          <div class="agency-row">
+            <div class="agency-name">🔥 Burst</div>
+            <div class="agency-bar-wrap"><div class="agency-bar" id="dd_burst_bar" style="background:#f97316;width:0%"></div></div>
+            <div class="agency-count" id="dd_burst_n" style="color:#f97316">0</div>
+          </div>
+          <div class="agency-row">
+            <div class="agency-name">💧 Gilvan</div>
+            <div class="agency-bar-wrap"><div class="agency-bar" id="dd_gilvan_bar" style="background:#22d3ee;width:0%"></div></div>
+            <div class="agency-count" id="dd_gilvan_n" style="color:#22d3ee">0</div>
+          </div>
+          <div class="agency-row">
+            <div class="agency-name">✨ Raphael</div>
+            <div class="agency-bar-wrap"><div class="agency-bar" id="dd_raphael_bar" style="background:#e879f9;width:0%"></div></div>
+            <div class="agency-count" id="dd_raphael_n" style="color:#e879f9">0</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="export-bar">
+      <button class="btn-save" style="width:auto;padding:10px 18px;margin-bottom:0;background:var(--accent4)" onclick="askMasterPin('__dashRetro__')">+ Lançar Dia Retroativo</button>
+      <span style="margin-left:auto">📁 Exportar</span>
+      <button class="btn-export xlsx" onclick="exportXLSX()">📊 Excel (XLSX)</button>
+      <button class="btn-export csv"  onclick="exportCSV()">📄 CSV</button>
+    </div>
+
+    <div id="histLoading" style="text-align:center;padding:40px;color:var(--text-muted);font-size:14px;">⏳ Carregando histórico...</div>
+
+    <div class="report-box" id="histTableWrap" style="display:none">
+      <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
+        <table class="history-table" id="historyTable" style="min-width:900px">
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Vendido</th>
+              <th>% Entrada</th>
+              <th>Ticket Médio</th>
+              <th>Caixa Real</th>
+              <th>Custo</th>
+              <th>Tratamento</th>
+              <th>Leads</th>
+              <th>Agend.</th>
+              <th>Compar.</th>
+              <th>Follow-ups</th>
+              <th>Indicações</th>
+              <th>Reativações</th>
+              <th>Ação</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== MODAL EDITAR DIA ===== -->
+  <div class="pin-overlay" id="editOverlay" style="display:none">
+    <div class="pin-box" style="width:420px;max-width:95vw">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+        <div style="font-family:'DM Serif Display',serif;font-size:20px" id="editDayTitle">Editar dia</div>
+        <button onclick="closeEditModal()" style="background:transparent;border:none;color:var(--text-muted);font-size:20px;cursor:pointer">✕</button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
+        <div>
+          <div style="font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px">💰 Vendido</div>
+          <div class="input-wrap"><span class="prefix">R$</span><input type="number" id="e_vendido" step="0.01"></div>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px">📥 % Entrada</div>
+          <div class="input-wrap"><span class="prefix">%</span><input type="number" id="e_entrada_pct" step="0.01"></div>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px">🎫 Ticket Médio</div>
+          <div class="input-wrap"><span class="prefix">R$</span><input type="number" id="e_ticket" step="0.01"></div>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px">🏦 Caixa Real</div>
+          <div class="input-wrap"><span class="prefix">R$</span><input type="number" id="e_caixa" step="0.01"></div>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px">📤 Custo</div>
+          <div class="input-wrap"><span class="prefix">R$</span><input type="number" id="e_custo" step="0.01"></div>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px">💊 Tratamento</div>
+          <div class="input-wrap"><span class="prefix">R$</span><input type="number" id="e_tratamento" step="0.01"></div>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px">🎯 Total Leads</div>
+          <div class="input-wrap"><span class="prefix">#</span><input type="number" id="e_leads" step="1"></div>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px">📅 Agendamentos</div>
+          <div class="input-wrap"><span class="prefix">#</span><input type="number" id="e_agendamentos" step="1"></div>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px">✅ Comparecimentos</div>
+          <div class="input-wrap"><span class="prefix">#</span><input type="number" id="e_comparecimentos" step="1"></div>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px">🔄 Reativações</div>
+          <div class="input-wrap"><span class="prefix">#</span><input type="number" id="e_reativacao" step="1"></div>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px">📞 Follow-ups</div>
+          <div class="input-wrap"><span class="prefix">#</span><input type="number" id="e_followup" step="1"></div>
+        </div>
+        <div>
+          <div style="font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px">🤝 Indicações</div>
+          <div class="input-wrap"><span class="prefix">#</span><input type="number" id="e_indicacoes" step="1"></div>
+        </div>
+      </div>
+
+      <button class="btn-save" style="margin-bottom:0" onclick="saveEditedDay()">✓ Salvar Correção</button>
+    </div>
+  </div>
+
+  <!-- PIN para editar histórico -->
+  <div class="pin-overlay" id="masterPinOverlay" style="display:none">
+    <div class="pin-box">
+      <div class="pin-sector-icon">🔐</div>
+      <div class="pin-sector-name">Acesso Master</div>
+      <div class="pin-hint">Digite a senha de administrador</div>
+      <div class="pin-dots" id="masterPinDots"></div>
+      <div class="pin-keypad">
+        <button class="pin-key" onclick="masterPinKey('1')">1</button>
+        <button class="pin-key" onclick="masterPinKey('2')">2</button>
+        <button class="pin-key" onclick="masterPinKey('3')">3</button>
+        <button class="pin-key" onclick="masterPinKey('4')">4</button>
+        <button class="pin-key" onclick="masterPinKey('5')">5</button>
+        <button class="pin-key" onclick="masterPinKey('6')">6</button>
+        <button class="pin-key" onclick="masterPinKey('7')">7</button>
+        <button class="pin-key" onclick="masterPinKey('8')">8</button>
+        <button class="pin-key" onclick="masterPinKey('9')">9</button>
+        <button class="pin-key del" onclick="masterPinDel()">⌫</button>
+        <button class="pin-key" onclick="masterPinKey('0')">0</button>
+        <button class="pin-key del" onclick="closeMasterPin()">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== CAMPANHA ===== -->
+  <div id="tab-campanha" class="panel">
+
+    <!-- Header da campanha -->
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:24px">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <div style="font-family:'DM Serif Display',serif;font-size:24px;color:var(--text)" id="campNomeDisplay">⚡ Campanha</div>
+        <button onclick="editCampNome()" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:6px 12px;color:var(--text-muted);font-size:12px;cursor:pointer;font-family:'Outfit',sans-serif">✏️ Renomear</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="tab" onclick="switchCampTab('entrada')" id="ctab-entrada" style="background:var(--surface2);color:var(--text)">📝 Entrada Diária</button>
+        <button class="tab" onclick="switchCampTab('dashboard')" id="ctab-dashboard">📊 Dashboard</button>
+        <button class="tab" onclick="switchCampTab('historico')" id="ctab-historico">🗂 Histórico</button>
+      </div>
+    </div>
+
+    <!-- SUB: ENTRADA DIÁRIA -->
+    <div id="cpanel-entrada">
+      <div class="section-label"><span class="badge-label" style="color:#f97316">Dados do Dia — <span id="campDataLabel"></span></span></div>
+
+      <!-- Dados integrados (readonly) -->
+      <div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:16px 20px;margin-bottom:20px">
+        <div style="font-size:11px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-muted);margin-bottom:12px">🔗 Dados integrados do dashboard (preenchidos automaticamente)</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px">
+          <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">💰 Receita (Vendido)</div><div style="font-family:'DM Mono',monospace;font-size:15px;color:var(--accent)" id="ci_receita">R$ —</div></div>
+          <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">🎯 Leads Total</div><div style="font-family:'DM Mono',monospace;font-size:15px;color:var(--mkt-color)" id="ci_leads">—</div></div>
+          <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">📅 Agendamentos</div><div style="font-family:'DM Mono',monospace;font-size:15px;color:var(--mkt-color)" id="ci_agend">—</div></div>
+          <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">✅ Comparecimentos</div><div style="font-family:'DM Mono',monospace;font-size:15px;color:var(--mkt-color)" id="ci_comp">—</div></div>
+          <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">🔄 Reativações</div><div style="font-family:'DM Mono',monospace;font-size:15px;color:var(--accent3)" id="ci_reat">—</div></div>
+          <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">🤝 Indicações</div><div style="font-family:'DM Mono',monospace;font-size:15px;color:var(--accent3)" id="ci_indic">—</div></div>
+          <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">🎁 Campanha Interna</div><div style="font-family:'DM Mono',monospace;font-size:15px;color:var(--accent4)" id="ci_camp">—</div></div>
+        </div>
+      </div>
+
+      <!-- Tabela por fonte -->
+      <div class="section-label"><span class="badge-label" style="color:#f97316">Detalhamento por Fonte</span></div>
+      <div class="report-box" style="margin-bottom:20px">
+        <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
+          <table class="history-table" id="campFonteTable" style="min-width:700px">
+            <thead>
+              <tr>
+                <th>Fonte</th>
+                <th>Leads</th>
+                <th>Agend.</th>
+                <th>Compar.</th>
+                <th>Fechamentos</th>
+                <th>Orçamentos</th>
+                <th>Receita (R$)</th>
+                <th>Oportunidade (R$)</th>
+              </tr>
+            </thead>
+            <tbody id="campFonteBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <button class="btn-save" style="background:#f97316" onclick="saveCampanha()">✓ Salvar Dados da Campanha</button>
+    </div>
+
+    <!-- SUB: DASHBOARD CAMPANHA -->
+    <div id="cpanel-dashboard" style="display:none">
+      <div style="display:flex;gap:12px;align-items:center;margin-bottom:20px;flex-wrap:wrap">
+        <div class="input-wrap" style="flex:1;min-width:160px;max-width:200px">
+          <span class="prefix">De</span>
+          <input type="date" id="campFiltroInicio" style="flex:1;background:transparent;border:none;outline:none;color:var(--text);font-family:'Outfit',sans-serif;font-size:13px;padding:11px 0">
+        </div>
+        <div class="input-wrap" style="flex:1;min-width:160px;max-width:200px">
+          <span class="prefix">Até</span>
+          <input type="date" id="campFiltroFim" style="flex:1;background:transparent;border:none;outline:none;color:var(--text);font-family:'Outfit',sans-serif;font-size:13px;padding:11px 0">
+        </div>
+        <button class="btn-save" style="width:auto;padding:12px 20px;margin-bottom:0;background:#f97316" onclick="filterCampDash()">🔍 Filtrar</button>
+        <button class="btn-save" style="width:auto;padding:12px 20px;margin-bottom:0;background:var(--surface2);color:var(--text);border:1px solid var(--border)" onclick="loadCampDashTotal()">📊 Total Campanha</button>
+      </div>
+
+      <div id="campDashContent">
+        <!-- populated by JS -->
+      </div>
+    </div>
+
+    <!-- SUB: HISTÓRICO CAMPANHA -->
+    <div id="cpanel-historico" style="display:none">
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap">
+        <button class="btn-save" style="width:auto;padding:11px 20px;margin-bottom:0;background:#f97316" onclick="openRetroModal()">+ Lançar Dia Retroativo</button>
+        <div style="margin-left:auto;display:flex;gap:8px">
+          <button class="btn-export xlsx" onclick="exportCampXLSX()">📊 Excel</button>
+          <button class="btn-export csv"  onclick="exportCampCSV()">📄 CSV</button>
+        </div>
+      </div>
+      <div id="campHistLoading" style="text-align:center;padding:40px;color:var(--text-muted);font-size:14px">⏳ Carregando...</div>
+      <div class="report-box" id="campHistWrap" style="display:none">
+        <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
+          <table class="history-table" style="min-width:900px">
+            <thead>
+              <tr>
+                <th>Data</th><th>Fonte</th><th>Leads</th><th>Agend.</th><th>Compar.</th>
+                <th>Fecham.</th><th>Orçam.</th><th>Receita</th><th>Oport.</th><th>TM Venda</th><th>TM Oport.</th><th>Ação</th>
+              </tr>
+            </thead>
+            <tbody id="campHistBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+  <!-- ===== MODAL LANÇAMENTO RETROATIVO CAMPANHA ===== -->
+  <div class="pin-overlay" id="retroOverlay" style="display:none">
+    <div class="pin-box" style="width:540px;max-width:96vw;max-height:90vh;overflow-y:auto">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+        <div style="font-family:'DM Serif Display',serif;font-size:20px">📅 Lançar Dia Retroativo</div>
+        <button onclick="closeRetroModal()" style="background:transparent;border:none;color:var(--text-muted);font-size:22px;cursor:pointer">✕</button>
+      </div>
+
+      <div style="margin-bottom:16px">
+        <div style="font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px">Data do lançamento</div>
+        <div class="input-wrap">
+          <span class="prefix">📅</span>
+          <input type="date" id="retroDateInput" style="flex:1;background:transparent;border:none;outline:none;color:var(--text);font-family:'Outfit',sans-serif;font-size:15px;padding:12px 0;width:100%" onchange="loadRetroData()">
+        </div>
+      </div>
+
+      <div style="font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);margin-bottom:10px">Dados por fonte</div>
+      <div style="overflow-x:auto;margin-bottom:16px">
+        <table class="history-table" id="retroFonteTable" style="min-width:700px">
+          <thead>
+            <tr>
+              <th>Fonte</th><th>Leads</th><th>Agend.</th><th>Comp.</th>
+              <th>Fecham.</th><th>Orçam.</th><th>Receita R$</th><th>Oport. R$</th>
+            </tr>
+          </thead>
+          <tbody id="retroFonteBody"></tbody>
+        </table>
+      </div>
+
+      <button class="btn-save" style="background:#f97316;margin-bottom:0" onclick="saveRetroDay()">✓ Salvar Lançamento</button>
+    </div>
+  </div>
+
+  <!-- ===== MODAL LANÇAMENTO RETROATIVO DASHBOARD ===== -->
+  <div class="pin-overlay" id="dashRetroOverlay" style="display:none">
+    <div class="pin-box" style="width:560px;max-width:96vw;max-height:92vh;overflow-y:auto">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+        <div style="font-family:'DM Serif Display',serif;font-size:20px">📅 Lançar Dia Retroativo</div>
+        <button onclick="closeDashRetroModal()" style="background:transparent;border:none;color:var(--text-muted);font-size:22px;cursor:pointer">✕</button>
+      </div>
+
+      <div style="margin-bottom:20px">
+        <div style="font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px">Data do lançamento</div>
+        <div class="input-wrap">
+          <span class="prefix">📅</span>
+          <input type="date" id="dashRetroDate" style="flex:1;background:transparent;border:none;outline:none;color:var(--text);font-family:'Outfit',sans-serif;font-size:15px;padding:12px 0;width:100%" onchange="loadDashRetroData()">
+        </div>
+      </div>
+
+      <!-- COMERCIAL -->
+      <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--accent3);margin-bottom:10px">🤝 Comercial</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px">
+        <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:5px">Quanto Vendeu (R$)</div>
+          <div class="input-wrap"><span class="prefix">R$</span><input type="number" id="dr_vendido" step="0.01" min="0" placeholder="0,00" oninput="calcDrEntrada()"></div></div>
+        <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:5px">Valor de Entrada (R$)</div>
+          <div class="input-wrap"><span class="prefix">R$</span><input type="number" id="dr_entrada_valor" step="0.01" min="0" placeholder="0,00" oninput="calcDrEntrada()"></div>
+          <div style="font-size:11px;color:var(--accent);margin-top:4px">% calculada: <span id="dr_entrada_pct_display">0%</span></div></div>
+        <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:5px">Ticket Médio (R$)</div>
+          <div class="input-wrap"><span class="prefix">R$</span><input type="number" id="dr_ticket" step="0.01" min="0" placeholder="0,00"></div></div>
+        <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:5px">Follow-ups</div>
+          <div class="input-wrap"><span class="prefix">#</span><input type="number" id="dr_followup" step="1" min="0" placeholder="0"></div></div>
+        <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:5px">Indicações</div>
+          <div class="input-wrap"><span class="prefix">#</span><input type="number" id="dr_indicacoes" step="1" min="0" placeholder="0"></div></div>
+        <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:5px">Reativações</div>
+          <div class="input-wrap"><span class="prefix">#</span><input type="number" id="dr_reativacao" step="1" min="0" placeholder="0"></div></div>
+      </div>
+
+      <!-- FINANCEIRO -->
+      <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--accent);margin-bottom:10px">💰 Financeiro</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px">
+        <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:5px">Caixa Real (R$)</div>
+          <div class="input-wrap"><span class="prefix">R$</span><input type="number" id="dr_caixa" step="0.01" min="0" placeholder="0,00"></div></div>
+        <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:5px">Controle de Custo (R$)</div>
+          <div class="input-wrap"><span class="prefix">R$</span><input type="number" id="dr_custo" step="0.01" min="0" placeholder="0,00"></div></div>
+      </div>
+
+      <!-- RECEPÇÃO -->
+      <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--accent4);margin-bottom:10px">🏥 Recepção</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px">
+        <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:5px">Tratamento Entregue (R$)</div>
+          <div class="input-wrap"><span class="prefix">R$</span><input type="number" id="dr_tratamento" step="0.01" min="0" placeholder="0,00"></div></div>
+        <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:5px">Indicações Campanha Interna</div>
+          <div class="input-wrap"><span class="prefix">#</span><input type="number" id="dr_ind_campanha" step="1" min="0" placeholder="0"></div></div>
+      </div>
+
+      <!-- MARKETING -->
+      <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--mkt-color);margin-bottom:10px">📣 Marketing</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px">
+        <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:5px">Total Leads</div>
+          <div class="input-wrap"><span class="prefix">#</span><input type="number" id="dr_leads" step="1" min="0" placeholder="0"></div></div>
+        <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:5px">Agendamentos</div>
+          <div class="input-wrap"><span class="prefix">#</span><input type="number" id="dr_agendamentos" step="1" min="0" placeholder="0"></div></div>
+        <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:5px">Comparecimentos</div>
+          <div class="input-wrap"><span class="prefix">#</span><input type="number" id="dr_comparecimentos" step="1" min="0" placeholder="0"></div></div>
+        <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:5px">Leads Burst</div>
+          <div class="input-wrap"><span class="prefix">#</span><input type="number" id="dr_leads_burst" step="1" min="0" placeholder="0"></div></div>
+        <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:5px">Leads Gilvan</div>
+          <div class="input-wrap"><span class="prefix">#</span><input type="number" id="dr_leads_gilvan" step="1" min="0" placeholder="0"></div></div>
+        <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:5px">Leads Raphael</div>
+          <div class="input-wrap"><span class="prefix">#</span><input type="number" id="dr_leads_raphael" step="1" min="0" placeholder="0"></div></div>
+      </div>
+
+      <button class="btn-save" style="margin-bottom:0;background:var(--accent4)" onclick="saveDashRetroDay()">✓ Salvar Lançamento</button>
+    </div>
+  </div>
+
+<div class="toast" id="toast">✓ Salvo com sucesso!</div>
+
+<script>
+// ====== STATE ======
+let state = {
+  com: { vendido:0, entrada_pct:0, ticket:0, followup:0, indicacoes:0, reativacao:0 },
+  fin: { caixa:0, custo:0 },
+  rec: { tratamento:0, indicacoes_campanha:0 },
+  mkt: { leads:0, agendamentos:0, comparecimentos:0, leads_burst:0, leads_gilvan:0, leads_raphael:0 }
+};
+
+// Load from localStorage
+function loadState() {
+  try {
+    const s = localStorage.getItem('daily_report_state_v2');
+    if (s) state = JSON.parse(s);
+    fillInputs();
+  } catch(e) {}
+}
+
+function fillInputs() {
+  const c = state.com, f = state.fin, r = state.rec, m = state.mkt;
+  const setVal = (id, v) => { const el = document.getElementById(id); if(el && v !== undefined && v !== null) el.value = v; };
+  setVal('c_vendido', c.vendido);
+  setVal('c_entrada_valor', c.entrada_valor || 0);
+  if (c.entrada_pct) document.getElementById('c_entrada_pct_display').textContent = c.entrada_pct + '%';
+  setVal('c_ticket', c.ticket);
+  setVal('c_followup', c.followup);
+  setVal('c_indicacoes', c.indicacoes);
+  setVal('c_reativacao', c.reativacao);
+  setVal('f_caixa', f.caixa);
+  setVal('f_custo', f.custo);
+  setVal('r_tratamento', r.tratamento);
+  setVal('r_indicacoes_campanha', r.indicacoes_campanha);
+  setVal('m_leads', m.leads);
+  setVal('m_agendamentos', m.agendamentos);
+  setVal('m_comparecimentos', m.comparecimentos);
+  setVal('m_leads_burst', m.leads_burst);
+  setVal('m_leads_gilvan', m.leads_gilvan);
+  setVal('m_leads_raphael', m.leads_raphael);
+}
+
+function saveState() {
+  localStorage.setItem('daily_report_state_v2', JSON.stringify(state));
+}
+
+// ====== HISTORY ======
+function getHistory() {
+  try { return JSON.parse(localStorage.getItem('daily_report_history_v2') || '[]'); } catch(e) { return []; }
+}
+
+function saveToHistory(dateStr) {
+  const h = getHistory();
+  const idx = h.findIndex(r => r.date === dateStr);
+  const record = { date: dateStr, ...state.com, ...state.fin, ...state.rec, ...state.mkt };
+  if (idx >= 0) h[idx] = record; else h.unshift(record);
+  localStorage.setItem('daily_report_history_v2', JSON.stringify(h.slice(0, 90)));
+}
+
+function renderHistory() {
+  // Loaded from Firebase via fbLoadHistory
+}
+
+async function fbLoadHistory() {
+  if (!window.fbGetHistory) return;
+  document.getElementById('histLoading').style.display = 'block';
+  document.getElementById('histTableWrap').style.display = 'none';
+  const records = await window.fbGetHistory();
+  document.getElementById('histLoading').style.display = 'none';
+  document.getElementById('histTableWrap').style.display = 'block';
+  const tbody = document.getElementById('historyBody');
+  if (!records.length) {
+    tbody.innerHTML = `<tr><td colspan="8"><div class="empty-state"><div class="icon">📭</div><p>Nenhum registro ainda</p></div></td></tr>`;
+    return;
+  }
+  historyCache = records;
+  tbody.innerHTML = records.map(r => `
+    <tr>
+      <td>${r.date}</td>
+      <td>${fmtR(r.vendido)}</td>
+      <td>${(r.entrada_pct ?? 0)}%</td>
+      <td>${fmtR(r.ticket)}</td>
+      <td>${fmtR(r.caixa)}</td>
+      <td>${fmtR(r.custo)}</td>
+      <td>${fmtR(r.tratamento)}</td>
+      <td>${r.leads ?? 0}</td>
+      <td>${r.agendamentos ?? 0}</td>
+      <td>${r.comparecimentos ?? 0}</td>
+      <td>${r.followup ?? 0}</td>
+      <td>${r.indicacoes ?? 0}</td>
+      <td>${r.reativacao ?? 0}</td>
+      <td><button onclick="askMasterPin('${r.docId}')" style="background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 10px;color:var(--text-muted);cursor:pointer;font-size:11px;font-family:Outfit,sans-serif">✏️ Editar</button></td>
+    </tr>`).join('');
+}
+
+// ====== MASTER PIN ======
+const MASTER_PIN = '249224';
+let masterPinCurrent = '';
+let masterPinTarget = null;
+let masterUnlocked = false;
+
+function askMasterPin(docId) {
+  if (masterUnlocked) {
+    if (docId === '__dashRetro__') { openDashRetroModal(); return; }
+    openEditModal(docId); return;
+  }
+  masterPinTarget = docId;
+  masterPinCurrent = '';
+  const len = MASTER_PIN.length;
+  const dotsEl = document.getElementById('masterPinDots');
+  dotsEl.innerHTML = '';
+  for (let i = 0; i < len; i++) {
+    const d = document.createElement('div');
+    d.className = 'pin-dot'; d.id = 'mpd' + i;
+    dotsEl.appendChild(d);
+  }
+  document.getElementById('masterPinOverlay').style.display = 'flex';
+}
+
+function masterPinKey(digit) {
+  if (masterPinCurrent.length >= MASTER_PIN.length) return;
+  masterPinCurrent += digit;
+  updateMasterDots();
+  if (masterPinCurrent.length === MASTER_PIN.length) setTimeout(checkMasterPin, 120);
+}
+
+function masterPinDel() {
+  masterPinCurrent = masterPinCurrent.slice(0, -1);
+  updateMasterDots();
+}
+
+function closeMasterPin() {
+  masterPinCurrent = '';
+  masterPinTarget = null;
+  document.getElementById('masterPinOverlay').style.display = 'none';
+}
+
+function updateMasterDots() {
+  for (let i = 0; i < MASTER_PIN.length; i++) {
+    const d = document.getElementById('mpd' + i);
+    if (!d) continue;
+    d.className = 'pin-dot' + (i < masterPinCurrent.length ? ' filled' : '');
+  }
+}
+
+function checkMasterPin() {
+  if (masterPinCurrent === MASTER_PIN) {
+    masterUnlocked = true;
+    document.getElementById('masterPinOverlay').style.display = 'none';
+    if (masterPinTarget === '__dashRetro__') {
+      openDashRetroModal();
+    } else {
+      openEditModal(masterPinTarget);
+    }
+    masterPinTarget = null; masterPinCurrent = '';
+  } else {
+    const dots = document.querySelectorAll('#masterPinDots .pin-dot');
+    dots.forEach(d => d.classList.add('error', 'filled'));
+    setTimeout(() => { dots.forEach(d => d.className = 'pin-dot'); masterPinCurrent = ''; }, 600);
+  }
+}
+
+// ====== EDIT MODAL ======
+let editingDocId = null;
+
+async function openEditModal(docId) {
+  editingDocId = docId;
+  if (!window.fbGetDoc) return;
+  const data = await window.fbGetDoc(docId);
+  if (!data) return;
+  document.getElementById('editDayTitle').textContent = '✏️ Editando: ' + docId.replace(/-/g, '/');
+  document.getElementById('e_vendido').value        = data.com?.vendido ?? 0;
+  document.getElementById('e_entrada_pct').value    = data.com?.entrada_pct ?? 0;
+  document.getElementById('e_ticket').value         = data.com?.ticket ?? 0;
+  document.getElementById('e_caixa').value          = data.fin?.caixa ?? 0;
+  document.getElementById('e_custo').value          = data.fin?.custo ?? 0;
+  document.getElementById('e_tratamento').value     = data.rec?.tratamento ?? 0;
+  document.getElementById('e_leads').value          = data.mkt?.leads ?? 0;
+  document.getElementById('e_agendamentos').value   = data.mkt?.agendamentos ?? 0;
+  document.getElementById('e_comparecimentos').value= data.mkt?.comparecimentos ?? 0;
+  document.getElementById('e_reativacao').value     = data.com?.reativacao ?? 0;
+  document.getElementById('e_followup').value       = data.com?.followup ?? 0;
+  document.getElementById('e_indicacoes').value     = data.com?.indicacoes ?? 0;
+  document.getElementById('editOverlay').style.display = 'flex';
+}
+
+function closeEditModal() {
+  document.getElementById('editOverlay').style.display = 'none';
+  editingDocId = null;
+}
+
+async function saveEditedDay() {
+  if (!editingDocId || !window.fbSaveDoc) return;
+  const updated = {
+    com: {
+      vendido:     parseFloat(document.getElementById('e_vendido').value) || 0,
+      entrada_pct: parseFloat(document.getElementById('e_entrada_pct').value) || 0,
+      ticket:      parseFloat(document.getElementById('e_ticket').value) || 0,
+      reativacao:  parseInt(document.getElementById('e_reativacao').value) || 0,
+      followup:    parseInt(document.getElementById('e_followup').value) || 0,
+      indicacoes:  parseInt(document.getElementById('e_indicacoes').value) || 0,
+    },
+    fin: {
+      caixa: parseFloat(document.getElementById('e_caixa').value) || 0,
+      custo:  parseFloat(document.getElementById('e_custo').value) || 0,
+    },
+    rec: {
+      tratamento: parseFloat(document.getElementById('e_tratamento').value) || 0,
+    },
+    mkt: {
+      leads:           parseInt(document.getElementById('e_leads').value) || 0,
+      agendamentos:    parseInt(document.getElementById('e_agendamentos').value) || 0,
+      comparecimentos: parseInt(document.getElementById('e_comparecimentos').value) || 0,
+    },
+    updatedAt: new Date().toISOString()
+  };
+  await window.fbSaveDoc(editingDocId, updated);
+  closeEditModal();
+  showToast('✅ Dia corrigido!');
+  fbLoadHistory();
+}
+
+// ====== SAVE FUNCTIONS ======
+function saveComercial() {
+  const vendido = parseFloat(document.getElementById('c_vendido').value) || 0;
+  const entradaValorRaw = parseFloat(document.getElementById('c_entrada_valor').value) || 0;
+  if (entradaValorRaw > vendido && vendido > 0) { showToast('⚠️ Entrada não pode ser maior que o vendido!'); return; }
+  const entradaPctCalc = vendido > 0 ? parseFloat(((entradaValorRaw / vendido) * 100).toFixed(2)) : 0;
+  state.com = {
+    vendido:      vendido,
+    entrada_valor: entradaValorRaw,
+    entrada_pct:  entradaPctCalc,
+    ticket:       parseFloat(document.getElementById('c_ticket').value) || 0,
+    followup:     parseInt(document.getElementById('c_followup').value) || 0,
+    indicacoes:   parseInt(document.getElementById('c_indicacoes').value) || 0,
+    reativacao:   parseInt(document.getElementById('c_reativacao').value) || 0,
+  };
+  saveState(); saveToHistory(getTodayStr());
+  localStorage.setItem('state_date', getTodayStr());
+  if (window.fbSave) fbSave('com', state.com);
+  showToast('🤝 Comercial salvo!');
+  if (document.getElementById('tab-historico').classList.contains('active')) fbLoadHistory();
+}
+
+async function saveFinanceiro() {
+  state.fin = {
+    caixa: parseFloat(document.getElementById('f_caixa').value) || 0,
+    custo: parseFloat(document.getElementById('f_custo').value) || 0,
+  };
+  saveState(); saveToHistory(getTodayStr());
+  localStorage.setItem('state_date', getTodayStr());
+  if (window.fbSave) await fbSave('fin', state.fin);
+  showToast('💰 Financeiro salvo!');
+  if (document.getElementById('tab-historico').classList.contains('active')) fbLoadHistory();
+}
+
+function saveRecepcao() {
+  state.rec = {
+    tratamento:           parseFloat(document.getElementById('r_tratamento').value) || 0,
+    indicacoes_campanha:  parseInt(document.getElementById('r_indicacoes_campanha').value) || 0,
+  };
+  saveState(); saveToHistory(getTodayStr());
+  localStorage.setItem('state_date', getTodayStr());
+  if (window.fbSave) fbSave('rec', state.rec);
+  showToast('🏥 Recepção salvo!');
+  if (document.getElementById('tab-historico').classList.contains('active')) fbLoadHistory();
+}
+
+function saveMarketing() {
+  state.mkt = {
+    leads:           parseInt(document.getElementById('m_leads').value) || 0,
+    agendamentos:    parseInt(document.getElementById('m_agendamentos').value) || 0,
+    comparecimentos: parseInt(document.getElementById('m_comparecimentos').value) || 0,
+    leads_burst:     parseInt(document.getElementById('m_leads_burst').value) || 0,
+    leads_gilvan:    parseInt(document.getElementById('m_leads_gilvan').value) || 0,
+    leads_raphael:   parseInt(document.getElementById('m_leads_raphael').value) || 0,
+  };
+  saveState(); saveToHistory(getTodayStr());
+  localStorage.setItem('state_date', getTodayStr());
+  if (window.fbSave) fbSave('mkt', state.mkt);
+  showToast('📣 Marketing salvo!');
+  if (document.getElementById('tab-historico').classList.contains('active')) fbLoadHistory();
+}
+
+// ====== OVERVIEW ======
+function updateOverview() {
+  const c = state.com, f = state.fin, r = state.rec, m = state.mkt;
+  const entradaValor = c.vendido > 0 ? (c.vendido * c.entrada_pct / 100) : 0;
+  const saldo = f.caixa - f.custo;
+  const convRate = m.leads > 0 ? ((m.agendamentos / m.leads) * 100).toFixed(0) : '—';
+  const showRate = m.agendamentos > 0 ? ((m.comparecimentos / m.agendamentos) * 100).toFixed(0) : '—';
+  const maxAgency = Math.max(m.leads_burst, m.leads_gilvan, m.leads_raphael, 1);
+
+  // Big cards
+  const s = (id, v) => { const el = document.getElementById(id); if(el) el.textContent = v; };
+  const sw = (id, pct) => { const el = document.getElementById(id); if(el) el.style.width = Math.min(pct,100)+'%'; };
+
+  s('d_vendido', fmtR(c.vendido));
+  s('d_entrada_sub', c.entrada_pct + '% de entrada · ' + fmtR(entradaValor) + ' · Ticket: ' + fmtR(c.ticket));
+  sw('d_entrada_bar', c.entrada_pct);
+
+  s('d_caixa', fmtR(f.caixa));
+  const saldoTxt = (saldo >= 0 ? '+' : '') + fmtR(saldo);
+  s('d_saldo_sub', 'Saldo: ' + saldoTxt);
+  const caixaMax = Math.max(f.caixa, f.custo, 1);
+  sw('d_saldo_bar', (f.caixa / caixaMax) * 100);
+
+  s('d_custo', fmtR(f.custo));
+  s('d_ticket_sub', '');
+  s('d_entrada_sub', c.entrada_pct + '% de entrada · Ticket: ' + fmtR(c.ticket));
+  sw('d_custo_bar', (f.custo / caixaMax) * 100);
+
+  // Mini cards
+  s('d_reativacao', c.reativacao);
+  s('d_followup', c.followup);
+  s('d_tratamento', fmtR(r.tratamento));
+  s('d_ind_campanha', r.indicacoes_campanha);
+
+  // Funnel
+  s('d_leads', m.leads);
+  s('d_agend', m.agendamentos);
+  s('d_comp', m.comparecimentos);
+  s('d_conv_rate', 'conv: ' + (convRate === '—' ? '—' : convRate + '%'));
+  s('d_show_rate', 'show: ' + (showRate === '—' ? '—' : showRate + '%'));
+
+  // Agencies
+  s('ag_burst_n', m.leads_burst);
+  s('ag_gilvan_n', m.leads_gilvan);
+  s('ag_raphael_n', m.leads_raphael);
+  setTimeout(() => {
+    sw('ag_burst_bar',   (m.leads_burst   / maxAgency) * 100);
+    sw('ag_gilvan_bar',  (m.leads_gilvan  / maxAgency) * 100);
+    sw('ag_raphael_bar', (m.leads_raphael / maxAgency) * 100);
+  }, 50);
+
+  // WhatsApp Report
+  const d = getTodayStr();
+  const entradaValorFmt = fmtR(entradaValor);
+  const report = `📋 *Relatório Diário — ${d}*
+
+*Comercial*
+• Quanto vendeu: ${fmtR(c.vendido)}
+• % de entrada: ${c.entrada_pct}% (${entradaValorFmt})
+• Ticket Médio: ${fmtR(c.ticket)}
+• Quantos follow-up feitos: ${c.followup}
+• Quantas indicações pegou: ${c.indicacoes}
+• Reativações (pacientes de volta): ${c.reativacao}
+
+*Financeiro*
+• Quanto dinheiro entrou (caixa real): ${fmtR(f.caixa)}
+• Quanto dinheiro saiu (controle de custo): ${fmtR(f.custo)}
+
+*Recepção*
+• Tratamento entregue em: ${fmtR(r.tratamento)}
+• Indicações na campanha interna: ${r.indicacoes_campanha}
+
+*Marketing (CRC de Lead)*
+• Total de leads: ${m.leads}
+  ↳ Burst: ${m.leads_burst} | Gilvan: ${m.leads_gilvan} | Raphael: ${m.leads_raphael}
+• Quantos agendamentos: ${m.agendamentos}
+• Quantos Comparecimentos: ${m.comparecimentos}`;
+
+  document.getElementById('reportContent').textContent = report;
+}
+
+// ====== COPY ======
+function copyReport() {
+  const text = document.getElementById('reportContent').textContent;
+  navigator.clipboard.writeText(text).then(() => showToast('📋 Copiado!')).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta);
+    ta.select(); document.execCommand('copy');
+    document.body.removeChild(ta);
+    showToast('📋 Copiado!');
+  });
+}
+
+// ====== TABS ======
+function switchTab(name, btnEl) {
+  const btn = btnEl || (typeof event !== 'undefined' ? event.target : null);
+  requirePin(name, () => {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    if (btn) btn.classList.add('active');
+    if (name === 'visao') updateOverview();
+    if (name === 'historico') fbLoadHistory();
+    if (name === 'campanha') { initCampanha(); updateCampIntegrated(); }
+  });
+}
+
+// ====== HELPERS ======
+function fmtR(v) {
+  if (v === null || v === undefined || isNaN(v)) return 'R$ —';
+  return 'R$ ' + Number(v).toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+
+function getTodayStr() {
+  return new Date().toLocaleDateString('pt-BR');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+
+// ====== PIN SYSTEM ======
+const PINS = {
+  comercial:  { pin: '7630',   icon: '🤝', name: 'Comercial' },
+  financeiro: { pin: '4509',   icon: '💰', name: 'Financeiro' },
+  recepcao:   { pin: '3955',   icon: '🏥', name: 'Recepção' },
+  marketing:  { pin: '300505', icon: '📣', name: 'Marketing' },
+  campanha:   { pin: '249224', icon: '⚡', name: 'Campanha' },
+};
+// Visão geral e histórico não precisam de senha
+const FREE_TABS = ['visao', 'historico'];
+
+let pinTarget = null;
+let pinCurrent = '';
+let pinUnlocked = {};
+
+function requirePin(tabName, callback) {
+  if (FREE_TABS.includes(tabName)) { callback(); return; }
+  if (pinUnlocked[tabName]) { callback(); return; }
+  pinTarget = { name: tabName, callback };
+  pinCurrent = '';
+  const cfg = PINS[tabName];
+  document.getElementById('pinIcon').textContent = cfg.icon;
+  document.getElementById('pinSectorName').textContent = cfg.name;
+  // adjust dots count to pin length
+  const len = cfg.pin.length;
+  const dotsEl = document.getElementById('pinDots');
+  dotsEl.innerHTML = '';
+  for (let i = 0; i < len; i++) {
+    const d = document.createElement('div');
+    d.className = 'pin-dot'; d.id = 'pd' + i;
+    dotsEl.appendChild(d);
+  }
+  document.getElementById('pinOverlay').style.display = 'flex';
+}
+
+function pinKey(digit) {
+  if (!pinTarget) return;
+  const cfg = PINS[pinTarget.name];
+  if (pinCurrent.length >= cfg.pin.length) return;
+  pinCurrent += digit;
+  updatePinDots();
+  if (pinCurrent.length === cfg.pin.length) {
+    setTimeout(checkPin, 120);
+  }
+}
+
+function pinDel() {
+  pinCurrent = pinCurrent.slice(0, -1);
+  updatePinDots();
+}
+
+function pinCancel() {
+  pinTarget = null; pinCurrent = '';
+  document.getElementById('pinOverlay').style.display = 'none';
+}
+
+function updatePinDots() {
+  const cfg = PINS[pinTarget.name];
+  for (let i = 0; i < cfg.pin.length; i++) {
+    const d = document.getElementById('pd' + i);
+    if (!d) continue;
+    d.className = 'pin-dot' + (i < pinCurrent.length ? ' filled' : '');
+  }
+}
+
+function checkPin() {
+  const cfg = PINS[pinTarget.name];
+  if (pinCurrent === cfg.pin) {
+    pinUnlocked[pinTarget.name] = true;
+    document.getElementById('pinOverlay').style.display = 'none';
+    pinTarget.callback();
+    pinTarget = null; pinCurrent = '';
+  } else {
+    // shake + clear
+    const dots = document.querySelectorAll('.pin-dot');
+    dots.forEach(d => d.classList.add('error', 'filled'));
+    setTimeout(() => {
+      dots.forEach(d => d.className = 'pin-dot');
+      pinCurrent = '';
+    }, 600);
+  }
+}
+
+
+
+// ====== DAY DASHBOARD ======
+async function searchByDate() {
+  const input = document.getElementById('dateSearch').value;
+  if (!input) { showToast('⚠️ Selecione uma data'); return; }
+  // input is yyyy-mm-dd, convert to dd-mm-yyyy for Firestore docId
+  const parts = input.split('-');
+  const docId = parts[2] + '-' + parts[1] + '-' + parts[0];
+  if (!window.fbGetDoc) { showToast('⚠️ Firebase não conectado'); return; }
+  showToast('⏳ Buscando...');
+  const data = await window.fbGetDoc(docId);
+  if (!data) { showToast('❌ Sem dados para esta data'); return; }
+  renderDayDash(docId, data);
+}
+
+function renderDayDash(docId, data) {
+  const c = data.com || {}, f = data.fin || {}, r = data.rec || {}, m = data.mkt || {};
+  const dateLabel = docId.replace(/-/g, '/');
+  const entradaValor = (c.vendido || 0) * (c.entrada_pct || 0) / 100;
+  const saldo = (f.caixa || 0) - (f.custo || 0);
+  const convRate = m.leads > 0 ? ((m.agendamentos / m.leads) * 100).toFixed(0) : '—';
+  const showRate = m.agendamentos > 0 ? ((m.comparecimentos / m.agendamentos) * 100).toFixed(0) : '—';
+  const maxAg = Math.max(m.leads_burst || 0, m.leads_gilvan || 0, m.leads_raphael || 0, 1);
+  const caixaMax = Math.max(f.caixa || 0, f.custo || 0, 1);
+
+  const s = (id, v) => { const el = document.getElementById(id); if(el) el.textContent = v; };
+  const sw = (id, pct) => { const el = document.getElementById(id); if(el) el.style.width = Math.min(pct,100)+'%'; };
+
+  document.getElementById('dayDashTitle').textContent = '📅 ' + dateLabel;
+  s('dd_vendido', fmtR(c.vendido || 0));
+  s('dd_entrada_sub', (c.entrada_pct || 0) + '% de entrada · ' + fmtR(entradaValor) + ' · Ticket: ' + fmtR(c.ticket || 0));
+  sw('dd_entrada_bar', c.entrada_pct || 0);
+  s('dd_caixa', fmtR(f.caixa || 0));
+  s('dd_saldo_sub', 'Saldo: ' + (saldo >= 0 ? '+' : '') + fmtR(saldo));
+  sw('dd_saldo_bar', ((f.caixa || 0) / caixaMax) * 100);
+  s('dd_custo', fmtR(f.custo || 0));
+  s('dd_ticket_sub', 'Ticket médio: ' + fmtR(c.ticket || 0));
+  sw('dd_custo_bar', ((f.custo || 0) / caixaMax) * 100);
+  s('dd_reativacao', c.reativacao || 0);
+  s('dd_followup', c.followup || 0);
+  s('dd_tratamento', fmtR(r.tratamento || 0));
+  s('dd_ind_campanha', r.indicacoes_campanha || 0);
+  s('dd_leads', m.leads || 0);
+  s('dd_agend', m.agendamentos || 0);
+  s('dd_comp', m.comparecimentos || 0);
+  s('dd_conv_rate', 'conv: ' + (convRate === '—' ? '—' : convRate + '%'));
+  s('dd_show_rate', 'show: ' + (showRate === '—' ? '—' : showRate + '%'));
+  s('dd_burst_n', m.leads_burst || 0);
+  s('dd_gilvan_n', m.leads_gilvan || 0);
+  s('dd_raphael_n', m.leads_raphael || 0);
+  setTimeout(() => {
+    sw('dd_burst_bar',   ((m.leads_burst || 0)   / maxAg) * 100);
+    sw('dd_gilvan_bar',  ((m.leads_gilvan || 0)  / maxAg) * 100);
+    sw('dd_raphael_bar', ((m.leads_raphael || 0) / maxAg) * 100);
+  }, 80);
+
+  document.getElementById('dayDashOverlay').style.display = 'block';
+}
+
+function closeDayDash() {
+  document.getElementById('dayDashOverlay').style.display = 'none';
+}
+
+
+// ====== CAMPANHA ======
+const FONTES = [
+  { id: 'ME', label: 'ME – Marketing Externo' },
+  { id: 'RE', label: 'RE – Reativações' },
+  { id: 'CI', label: 'CI – Campanha Interna' },
+  { id: 'IN', label: 'IN – Indicações' },
+  { id: 'OT', label: 'OT – Outros' },
+];
+
+const CAMP_FIELDS = ['leads','agend','comp','fechamentos','orcamentos','receita','oportunidade'];
+
+let campNome = 'Energia Marçoana';
+let campHistCache = [];
+
+async function initCampanha() {
+  // Load campaign name from Firebase first
+  if (window.fbGetDoc) {
+    const cfg = await window.fbGetDoc('config_campanha');
+    if (cfg && cfg.nome) {
+      campNome = cfg.nome;
+      localStorage.setItem('campNome', campNome);
+    } else {
+      // fallback to localStorage
+      const saved = localStorage.getItem('campNome');
+      if (saved) campNome = saved;
+    }
+  } else {
+    const saved = localStorage.getItem('campNome');
+    if (saved) campNome = saved;
+  }
+  document.getElementById('campNomeDisplay').textContent = '⚡ ' + campNome;
+  document.getElementById('campDataLabel').textContent = getTodayStr();
+
+  // Build fonte input rows
+  const tbody = document.getElementById('campFonteBody');
+  tbody.innerHTML = FONTES.map(f => `
+    <tr>
+      <td style="font-weight:600;color:var(--text)">${f.label}</td>
+      ${CAMP_FIELDS.map(field => `
+        <td><input type="number" id="cf_${f.id}_${field}" value="0" min="0" step="${field==='receita'||field==='oportunidade'?'0.01':'1'}"
+          style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:7px 10px;color:var(--text);font-family:'DM Mono',monospace;font-size:13px;width:100%;outline:none;min-width:80px"></td>
+      `).join('')}
+    </tr>`).join('');
+
+  // Load today's saved campanha data
+  loadTodayCamp();
+  // Update integrated fields
+  updateCampIntegrated();
+  // Switch to entrada by default
+  switchCampTab('entrada');
+}
+
+function updateCampIntegrated() {
+  const c = state.com, m = state.mkt, r = state.rec;
+  const s = (id, v) => { const el = document.getElementById(id); if(el) el.textContent = v; };
+  // Only show if today's data exists in Firebase (checked via last_saved_date)
+  const lastSaved = localStorage.getItem('last_saved_date');
+  const isToday = lastSaved === getTodayStr();
+  if (!isToday) {
+    s('ci_receita', 'R$ 0,00');
+    s('ci_leads',   0); s('ci_agend', 0); s('ci_comp', 0);
+    s('ci_reat',    0); s('ci_indic', 0); s('ci_camp', 0);
+    return;
+  }
+  s('ci_receita', fmtR(c.vendido || 0));
+  s('ci_leads',   m.leads || 0);
+  s('ci_agend',   m.agendamentos || 0);
+  s('ci_comp',    m.comparecimentos || 0);
+  s('ci_reat',    c.reativacao || 0);
+  s('ci_indic',   c.indicacoes || 0);
+  s('ci_camp',    r.indicacoes_campanha || 0);
+}
+
+async function editCampNome() {
+  const novo = prompt('Nome da campanha:', campNome);
+  if (novo && novo.trim()) {
+    campNome = novo.trim();
+    localStorage.setItem('campNome', campNome);
+    document.getElementById('campNomeDisplay').textContent = '⚡ ' + campNome;
+    // Save to Firebase
+    if (window.fbSaveDoc) await window.fbSaveDoc('config_campanha', { nome: campNome, updatedAt: new Date().toISOString() });
+    showToast('✅ Nome atualizado!');
+  }
+}
+
+function switchCampTab(name) {
+  ['entrada','dashboard','historico'].forEach(t => {
+    document.getElementById('cpanel-' + t).style.display = t === name ? 'block' : 'none';
+    const btn = document.getElementById('ctab-' + t);
+    if (btn) btn.style.background = t === name ? 'var(--surface2)' : 'transparent';
+  });
+  if (name === 'historico') loadCampHist();
+  if (name === 'dashboard') loadCampDashTotal();
+}
+
+async function loadTodayCamp() {
+  document.getElementById('campDataLabel').textContent = getTodayStr();
+  FONTES.forEach(f => {
+    CAMP_FIELDS.forEach(field => {
+      const el = document.getElementById('cf_' + f.id + '_' + field);
+      if (el) el.value = 0;
+    });
+  });
+  if (!window.fbGetDoc) return;
+  const docId = getTodayStr().replace(/\//g, '-');
+  const data = await window.fbGetDoc('campanha_' + docId);
+  if (!data) return;
+  FONTES.forEach(f => {
+    CAMP_FIELDS.forEach(field => {
+      const el = document.getElementById('cf_' + f.id + '_' + field);
+      if (el && data[f.id] && data[f.id][field] !== undefined) el.value = data[f.id][field];
+    });
+  });
+}
+
+async function saveCampanha() {
+  const docId = getTodayStr().replace(/\//g, '-');
+  const payload = { date: getTodayStr(), updatedAt: new Date().toISOString(), integrated: {
+    receita: state.com.vendido || 0, leads: state.mkt.leads || 0,
+    agend: state.mkt.agendamentos || 0, comp: state.mkt.comparecimentos || 0,
+    reativacoes: state.com.reativacao || 0, indicacoes: state.com.indicacoes || 0,
+    campanha_interna: state.rec.indicacoes_campanha || 0,
+  }};
+  FONTES.forEach(f => {
+    payload[f.id] = {};
+    CAMP_FIELDS.forEach(field => {
+      const el = document.getElementById('cf_' + f.id + '_' + field);
+      payload[f.id][field] = field === 'receita' || field === 'oportunidade'
+        ? (parseFloat(el?.value) || 0)
+        : (parseInt(el?.value) || 0);
+    });
+    // Calculated
+    const rec = payload[f.id].receita, fech = payload[f.id].fechamentos;
+    const orc = payload[f.id].oportunidade, orcN = payload[f.id].orcamentos;
+    payload[f.id].tm_venda = fech > 0 ? rec / fech : 0;
+    payload[f.id].tm_oport = orcN > 0 ? orc / orcN : 0;
+  });
+  if (window.fbSaveDoc) await window.fbSaveDoc('campanha_' + docId, payload);
+  showToast('⚡ Campanha salva!');
+  loadCampHist();
+}
+
+// ── CAMP HISTORY ──
+async function loadCampHist() {
+  if (!window.fbGetHistory) return;
+  document.getElementById('campHistLoading').style.display = 'block';
+  document.getElementById('campHistWrap').style.display = 'none';
+  try {
+    const { getFirestore, collection, getDocs, query, orderBy } = await import("https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js");
+    const db = getFirestore();
+    const q = query(collection(db, 'relatorios'), orderBy('updatedAt','desc'));
+    // Use fbGetCampHist
+    if (window.fbGetCampHist) {
+      const records = await window.fbGetCampHist();
+      campHistCache = records;
+      renderCampHist(records);
+    }
+  } catch(e) { console.error(e); }
+}
+
+function renderCampHist(records) {
+  document.getElementById('campHistLoading').style.display = 'none';
+  document.getElementById('campHistWrap').style.display = 'block';
+  const tbody = document.getElementById('campHistBody');
+  if (!records.length) {
+    tbody.innerHTML = `<tr><td colspan="12"><div class="empty-state"><div class="icon">📭</div><p>Sem dados ainda</p></div></td></tr>`;
+    return;
+  }
+  const rows = [];
+  records.forEach(doc => {
+    FONTES.forEach(f => {
+      const d = doc[f.id] || {};
+      if (Object.values(d).some(v => v > 0)) {
+        rows.push(`<tr>
+          <td>${doc.date || doc.docId?.replace(/-/g,'/')}</td>
+          <td style="color:var(--accent3)">${f.label}</td>
+          <td>${d.leads||0}</td><td>${d.agend||0}</td><td>${d.comp||0}</td>
+          <td>${d.fechamentos||0}</td><td>${d.orcamentos||0}</td>
+          <td>${fmtR(d.receita||0)}</td><td>${fmtR(d.oportunidade||0)}</td>
+          <td>${fmtR(d.tm_venda||0)}</td><td>${fmtR(d.tm_oport||0)}</td>
+          <td><button onclick="askMasterPin('campanha_${doc.docId}')" style="background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 10px;color:var(--text-muted);cursor:pointer;font-size:11px;font-family:Outfit,sans-serif">✏️</button></td>
+        </tr>`);
+      }
+    });
+    // Total row
+    const tot = { leads:0,agend:0,comp:0,fechamentos:0,orcamentos:0,receita:0,oportunidade:0 };
+    FONTES.forEach(f => { const d = doc[f.id]||{}; Object.keys(tot).forEach(k => tot[k] += (d[k]||0)); });
+    if (Object.values(tot).some(v => v > 0)) {
+      rows.push(`<tr style="font-weight:700;background:var(--surface2)">
+        <td>${doc.date || doc.docId?.replace(/-/g,'/')}</td>
+        <td style="color:var(--accent)">TOTAL DO DIA</td>
+        <td>${tot.leads}</td><td>${tot.agend}</td><td>${tot.comp}</td>
+        <td>${tot.fechamentos}</td><td>${tot.orcamentos}</td>
+        <td>${fmtR(tot.receita)}</td><td>${fmtR(tot.oportunidade)}</td>
+        <td>${tot.fechamentos>0?fmtR(tot.receita/tot.fechamentos):'—'}</td>
+        <td>${tot.orcamentos>0?fmtR(tot.oportunidade/tot.orcamentos):'—'}</td>
+        <td></td>
+      </tr>`);
+    }
+  });
+  tbody.innerHTML = rows.join('');
+}
+
+// ── CAMP DASHBOARD ──
+async function loadCampDashTotal() {
+  if (!window.fbGetCampHist) return;
+  const records = await window.fbGetCampHist();
+  renderCampDash(records, 'Total da Campanha');
+}
+
+async function filterCampDash() {
+  const ini = document.getElementById('campFiltroInicio').value;
+  const fim = document.getElementById('campFiltroFim').value;
+  if (!ini || !fim) { showToast('⚠️ Selecione as duas datas'); return; }
+  if (!window.fbGetCampHist) return;
+  const all = await window.fbGetCampHist();
+  const filtered = all.filter(r => {
+    const d = r.docId;
+    const parts = d.split('-'); // dd-mm-yyyy
+    const iso = parts[2] + '-' + parts[1] + '-' + parts[0];
+    return iso >= ini && iso <= fim;
+  });
+  const label = ini.split('-').reverse().join('/') + ' a ' + fim.split('-').reverse().join('/');
+  renderCampDash(filtered, label);
+}
+
+function renderCampDash(records, label) {
+  const totals = {};
+  FONTES.forEach(f => totals[f.id] = { leads:0,agend:0,comp:0,fechamentos:0,orcamentos:0,receita:0,oportunidade:0 });
+  records.forEach(doc => {
+    FONTES.forEach(f => {
+      const d = doc[f.id] || {};
+      Object.keys(totals[f.id]).forEach(k => totals[f.id][k] += (d[k]||0));
+    });
+  });
+  const grand = { leads:0,agend:0,comp:0,fechamentos:0,orcamentos:0,receita:0,oportunidade:0 };
+  FONTES.forEach(f => Object.keys(grand).forEach(k => grand[k] += totals[f.id][k]));
+  const convAgend = grand.leads > 0 ? ((grand.agend/grand.leads)*100).toFixed(1) : '—';
+  const convComp  = grand.agend > 0 ? ((grand.comp/grand.agend)*100).toFixed(1) : '—';
+  const convFech  = grand.comp  > 0 ? ((grand.fechamentos/grand.comp)*100).toFixed(1) : '—';
+  const tmVenda   = grand.fechamentos > 0 ? grand.receita/grand.fechamentos : 0;
+  const tmOport   = grand.orcamentos  > 0 ? grand.oportunidade/grand.orcamentos : 0;
+  const maxLeads  = Math.max(...FONTES.map(f => totals[f.id].leads), 1);
+  const maxRec    = Math.max(...FONTES.map(f => totals[f.id].receita), 1);
+
+  document.getElementById('campDashContent').innerHTML = `
+    <div style="font-size:13px;color:var(--text-muted);margin-bottom:16px">📅 ${label} · ${records.length} dia(s)</div>
+
+    <!-- Big totals -->
+    <div class="dash-header" style="margin-bottom:16px">
+      <div class="dash-big" style="border-top:3px solid #f97316">
+        <div class="db-label">💰 Receita Total</div>
+        <div class="db-value" style="color:#f97316">${fmtR(grand.receita)}</div>
+        <div class="db-sub">TM Vendas: ${fmtR(tmVenda)}</div>
+        <div class="db-bar-wrap"><div class="db-bar" style="background:#f97316;width:80%"></div></div>
+      </div>
+      <div class="dash-big" style="border-top:3px solid var(--mkt-color)">
+        <div class="db-label">📋 Oportunidade Total</div>
+        <div class="db-value" style="color:var(--mkt-color)">${fmtR(grand.oportunidade)}</div>
+        <div class="db-sub">TM Oport.: ${fmtR(tmOport)}</div>
+        <div class="db-bar-wrap"><div class="db-bar" style="background:var(--mkt-color);width:60%"></div></div>
+      </div>
+      <div class="dash-big" style="border-top:3px solid var(--accent)">
+        <div class="db-label">✅ Fechamentos</div>
+        <div class="db-value" style="color:var(--accent)">${grand.fechamentos}</div>
+        <div class="db-sub">de ${grand.comp} comparecimentos</div>
+        <div class="db-bar-wrap"><div class="db-bar" style="background:var(--accent);width:${grand.comp>0?(grand.fechamentos/grand.comp*100).toFixed(0):0}%"></div></div>
+      </div>
+    </div>
+
+    <!-- Funnel -->
+    <div class="dash-funnel" style="margin-bottom:16px">
+      <div class="funnel-step">
+        <div class="fs-num" style="color:#f97316">${grand.leads}</div>
+        <div class="fs-label">⚡ Leads</div>
+        <div class="fs-rate">conv: ${convAgend}%</div>
+        <span class="funnel-arrow">›</span>
+      </div>
+      <div class="funnel-step">
+        <div class="fs-num" style="color:#f97316">${grand.agend}</div>
+        <div class="fs-label">📅 Agendamentos</div>
+        <div class="fs-rate">show: ${convComp}%</div>
+        <span class="funnel-arrow">›</span>
+      </div>
+      <div class="funnel-step">
+        <div class="fs-num" style="color:#f97316">${grand.comp}</div>
+        <div class="fs-label">🤝 Comparecimentos</div>
+        <div class="fs-rate">fech: ${convFech}%</div>
+      </div>
+    </div>
+
+    <!-- 4 Charts -->
+    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-bottom:16px" id="campCharts">
+      ${['leads','agend','comp','receita'].map((metric, mi) => {
+        const labels = { leads:'⚡ Leads', agend:'📅 Agendamentos', comp:'🤝 Comparecimentos', receita:'💰 Receita' };
+        const colors = { leads:'#f97316', agend:'#a78bfa', comp:'#22d3ee', receita:'#4fffb0' };
+        const vals = FONTES.map(f => totals[f.id][metric] || 0);
+        const maxVal = Math.max(...vals, 1);
+        const color = colors[metric];
+        return `<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px">
+          <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-muted);margin-bottom:14px">${labels[metric]}</div>
+          ${FONTES.map((f,i) => `
+            <div style="margin-bottom:10px">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+                <span style="font-size:11px;font-weight:600;color:var(--text)">${f.id}</span>
+                <span style="font-family:'DM Mono',monospace;font-size:12px;color:${color}">${metric==='receita'?fmtR(vals[i]):vals[i]}</span>
+              </div>
+              <div style="background:var(--surface2);border-radius:99px;height:8px;overflow:hidden">
+                <div style="background:${color};height:100%;border-radius:99px;width:${((vals[i]/maxVal)*100).toFixed(1)}%;transition:width 0.8s cubic-bezier(.34,1.56,.64,1)"></div>
+              </div>
+            </div>`).join('')}
+        </div>`;
+      }).join('')}
+    </div>
+
+    <!-- Por fonte -->
+    <div class="dash-agencies">
+      <div class="ag-title">📊 Resultado por Fonte</div>
+      ${FONTES.map(f => {
+        const d = totals[f.id];
+        const pctL = (d.leads/maxLeads*100).toFixed(0);
+        const pctR = (d.receita/maxRec*100).toFixed(0);
+        return `<div class="agency-row" style="flex-wrap:wrap;gap:8px;margin-bottom:18px">
+          <div style="width:100%;font-size:12px;font-weight:700;color:var(--text)">${f.label}</div>
+          <div style="flex:1;min-width:200px">
+            <div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">Leads (${d.leads}) · Agend. (${d.agend}) · Comp. (${d.comp}) · Fech. (${d.fechamentos})</div>
+            <div class="agency-bar-wrap"><div class="agency-bar" style="background:#f97316;width:${pctL}%"></div></div>
+          </div>
+          <div style="text-align:right;min-width:120px">
+            <div style="font-size:10px;color:var(--text-muted)">Receita</div>
+            <div style="font-family:'DM Mono',monospace;font-size:14px;color:#f97316">${fmtR(d.receita)}</div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+// ── EXPORT CAMP ──
+function exportCampCSV() {
+  if (!campHistCache.length) { showToast('⚠️ Sem dados'); return; }
+  const headers = ['Data','Fonte','Leads','Agend.','Comp.','Fechamentos','Orçamentos','Receita','Oportunidade','TM Venda','TM Oport.'];
+  const rows = [headers];
+  campHistCache.forEach(doc => {
+    FONTES.forEach(f => {
+      const d = doc[f.id] || {};
+      rows.push([doc.date||doc.docId, f.label, d.leads||0, d.agend||0, d.comp||0, d.fechamentos||0, d.orcamentos||0, d.receita||0, d.oportunidade||0, d.tm_venda||0, d.tm_oport||0]);
+    });
+  });
+  const csv = rows.map(r => r.map(v => `"${v}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = campNome.replace(/\s+/g,'-') + '-historico.csv'; a.click();
+  showToast('📄 CSV exportado!');
+}
+
+function exportCampXLSX() {
+  if (!campHistCache.length) { showToast('⚠️ Sem dados'); return; }
+  const script = document.createElement('script');
+  script.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+  script.onload = () => {
+    const headers = ['Data','Fonte','Leads','Agend.','Comp.','Fechamentos','Orçamentos','Receita','Oportunidade','TM Venda','TM Oport.'];
+    const rows = [headers];
+    campHistCache.forEach(doc => {
+      FONTES.forEach(f => {
+        const d = doc[f.id] || {};
+        rows.push([doc.date||doc.docId, f.label, d.leads||0, d.agend||0, d.comp||0, d.fechamentos||0, d.orcamentos||0, d.receita||0, d.oportunidade||0, d.tm_venda||0, d.tm_oport||0]);
+      });
+    });
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols'] = headers.map(() => ({ wch: 16 }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, campNome.substring(0,30));
+    XLSX.writeFile(wb, campNome.replace(/\s+/g,'-') + '-historico.xlsx');
+    showToast('📊 Excel exportado!');
+  };
+  document.head.appendChild(script);
+}
+
+
+// ====== RETRO MODAL ======
+function openRetroModal() {
+  // Build input rows
+  const tbody = document.getElementById('retroFonteBody');
+  tbody.innerHTML = FONTES.map(f => `
+    <tr>
+      <td style="font-weight:600;color:var(--text);white-space:nowrap">${f.label}</td>
+      ${CAMP_FIELDS.map(field => `
+        <td><input type="number" id="rt_${f.id}_${field}" value="0" min="0"
+          step="${field==='receita'||field==='oportunidade'?'0.01':'1'}"
+          style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:6px 8px;color:var(--text);font-family:'DM Mono',monospace;font-size:12px;width:80px;outline:none"></td>
+      `).join('')}
+    </tr>`).join('');
+
+  // Set default date to yesterday
+  const yesterday = new Date(); yesterday.setDate(yesterday.getDate()-1);
+  const yyyy = yesterday.getFullYear();
+  const mm = String(yesterday.getMonth()+1).padStart(2,'0');
+  const dd = String(yesterday.getDate()).padStart(2,'0');
+  document.getElementById('retroDateInput').value = yyyy+'-'+mm+'-'+dd;
+  loadRetroData();
+  document.getElementById('retroOverlay').style.display = 'flex';
+}
+
+function closeRetroModal() {
+  document.getElementById('retroOverlay').style.display = 'none';
+}
+
+async function loadRetroData() {
+  const val = document.getElementById('retroDateInput').value;
+  if (!val || !window.fbGetDoc) return;
+  const p = val.split('-');
+  const docId = p[2]+'-'+p[1]+'-'+p[0];
+  // Reset
+  FONTES.forEach(f => CAMP_FIELDS.forEach(field => {
+    const el = document.getElementById('rt_'+f.id+'_'+field);
+    if (el) el.value = 0;
+  }));
+  const data = await window.fbGetDoc('campanha_'+docId);
+  if (!data) return;
+  FONTES.forEach(f => {
+    CAMP_FIELDS.forEach(field => {
+      const el = document.getElementById('rt_'+f.id+'_'+field);
+      if (el && data[f.id] && data[f.id][field] !== undefined) el.value = data[f.id][field];
+    });
+  });
+}
+
+async function saveRetroDay() {
+  const val = document.getElementById('retroDateInput').value;
+  if (!val) { showToast('⚠️ Selecione uma data'); return; }
+  const today = new Date(); today.setHours(23,59,59,999);
+  if (new Date(val) > today) { showToast('⚠️ Não é possível lançar datas futuras!'); return; }
+  const p = val.split('-');
+  const docId = p[2]+'-'+p[1]+'-'+p[0];
+  const dateStr = p[2]+'/'+p[1]+'/'+p[0];
+  const payload = { date: dateStr, updatedAt: new Date().toISOString() };
+  FONTES.forEach(f => {
+    payload[f.id] = {};
+    CAMP_FIELDS.forEach(field => {
+      const el = document.getElementById('rt_'+f.id+'_'+field);
+      payload[f.id][field] = field==='receita'||field==='oportunidade'
+        ? (parseFloat(el?.value)||0) : (parseInt(el?.value)||0);
+    });
+    const rec = payload[f.id].receita, fech = payload[f.id].fechamentos;
+    const orc = payload[f.id].oportunidade, orcN = payload[f.id].orcamentos;
+    payload[f.id].tm_venda = fech > 0 ? rec/fech : 0;
+    payload[f.id].tm_oport = orcN > 0 ? orc/orcN : 0;
+  });
+  if (window.fbSaveDoc) await window.fbSaveDoc('campanha_'+docId, payload);
+  closeRetroModal();
+  showToast('✅ Dia '+dateStr+' salvo!');
+  loadCampHist();
+}
+
+
+function calcEntradaPct() {
+  const vendido = parseFloat(document.getElementById('c_vendido').value) || 0;
+  const entrada = parseFloat(document.getElementById('c_entrada_valor').value) || 0;
+  const pct = vendido > 0 ? ((entrada / vendido) * 100).toFixed(2) : 0;
+  const el = document.getElementById('c_entrada_pct_display');
+  if (el) el.textContent = pct + '%';
+}
+
+
+// ====== DASHBOARD RETRO MODAL ======
+const DR_FIELDS_COM = ['vendido','entrada_valor','ticket','followup','indicacoes','reativacao'];
+const DR_FIELDS_FIN = ['caixa','custo'];
+const DR_FIELDS_REC = ['tratamento','ind_campanha'];
+const DR_FIELDS_MKT = ['leads','agendamentos','comparecimentos','leads_burst','leads_gilvan','leads_raphael'];
+
+function openDashRetroModal() {
+  // Set default to yesterday
+  const d = new Date(); d.setDate(d.getDate() - 1);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth()+1).padStart(2,'0');
+  const dd = String(d.getDate()).padStart(2,'0');
+  document.getElementById('dashRetroDate').value = yyyy+'-'+mm+'-'+dd;
+  // Reset all fields
+  resetDashRetroFields();
+  // Load existing data for that date
+  loadDashRetroData();
+  document.getElementById('dashRetroOverlay').style.display = 'flex';
+}
+
+function closeDashRetroModal() {
+  document.getElementById('dashRetroOverlay').style.display = 'none';
+}
+
+function resetDashRetroFields() {
+  const allFields = [...DR_FIELDS_COM.map(f=>'dr_'+f), ...DR_FIELDS_FIN.map(f=>'dr_'+f),
+                    ...DR_FIELDS_REC.map(f=>'dr_'+f), ...DR_FIELDS_MKT.map(f=>'dr_'+f)];
+  allFields.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = 0;
+  });
+  const pctEl = document.getElementById('dr_entrada_pct_display');
+  if (pctEl) pctEl.textContent = '0%';
+}
+
+function calcDrEntrada() {
+  const vendido = parseFloat(document.getElementById('dr_vendido').value) || 0;
+  const entrada = parseFloat(document.getElementById('dr_entrada_valor').value) || 0;
+  const pct = vendido > 0 ? ((entrada / vendido) * 100).toFixed(2) : 0;
+  const el = document.getElementById('dr_entrada_pct_display');
+  if (el) el.textContent = pct + '%';
+}
+
+async function loadDashRetroData() {
+  const val = document.getElementById('dashRetroDate').value;
+  if (!val || !window.fbGetDoc) return;
+  const p = val.split('-');
+  const docId = p[2]+'-'+p[1]+'-'+p[0];
+  resetDashRetroFields();
+  const data = await window.fbGetDoc(docId);
+  if (!data) return;
+  // Fill from existing Firebase doc
+  const setF = (id, v) => { const el = document.getElementById(id); if(el && v !== undefined) el.value = v; };
+  const c = data.com || {}, f = data.fin || {}, r = data.rec || {}, m = data.mkt || {};
+  setF('dr_vendido', c.vendido);
+  setF('dr_entrada_valor', c.entrada_valor);
+  setF('dr_ticket', c.ticket);
+  setF('dr_followup', c.followup);
+  setF('dr_indicacoes', c.indicacoes);
+  setF('dr_reativacao', c.reativacao);
+  setF('dr_caixa', f.caixa);
+  setF('dr_custo', f.custo);
+  setF('dr_tratamento', r.tratamento);
+  setF('dr_ind_campanha', r.indicacoes_campanha);
+  setF('dr_leads', m.leads);
+  setF('dr_agendamentos', m.agendamentos);
+  setF('dr_comparecimentos', m.comparecimentos);
+  setF('dr_leads_burst', m.leads_burst);
+  setF('dr_leads_gilvan', m.leads_gilvan);
+  setF('dr_leads_raphael', m.leads_raphael);
+  calcDrEntrada();
+}
+
+async function saveDashRetroDay() {
+  const val = document.getElementById('dashRetroDate').value;
+  if (!val) { showToast('⚠️ Selecione uma data'); return; }
+
+  // Block future dates
+  const today = new Date(); today.setHours(23,59,59,999);
+  if (new Date(val) > today) { showToast('⚠️ Não é possível lançar datas futuras!'); return; }
+
+  const p = val.split('-');
+  const docId = p[2]+'-'+p[1]+'-'+p[0]; // dd-mm-yyyy
+  const dateStr = p[2]+'/'+p[1]+'/'+p[0];
+
+  const g = (id, float) => float
+    ? (parseFloat(document.getElementById(id)?.value) || 0)
+    : (parseInt(document.getElementById(id)?.value) || 0);
+
+  const vendido = g('dr_vendido', true);
+  const entradaValor = g('dr_entrada_valor', true);
+
+  // Validate entrada <= vendido
+  if (entradaValor > vendido && vendido > 0) {
+    showToast('⚠️ Entrada não pode ser maior que o vendido!'); return;
+  }
+
+  const entradaPct = vendido > 0 ? parseFloat(((entradaValor / vendido) * 100).toFixed(2)) : 0;
+
+  const payload = {
+    updatedAt: new Date().toISOString(),
+    com: {
+      vendido:      vendido,
+      entrada_valor: entradaValor,
+      entrada_pct:  entradaPct,
+      ticket:       g('dr_ticket', true),
+      followup:     g('dr_followup', false),
+      indicacoes:   g('dr_indicacoes', false),
+      reativacao:   g('dr_reativacao', false),
+    },
+    fin: {
+      caixa: g('dr_caixa', true),
+      custo: g('dr_custo', true),
+    },
+    rec: {
+      tratamento:          g('dr_tratamento', true),
+      indicacoes_campanha: g('dr_ind_campanha', false),
+    },
+    mkt: {
+      leads:           g('dr_leads', false),
+      agendamentos:    g('dr_agendamentos', false),
+      comparecimentos: g('dr_comparecimentos', false),
+      leads_burst:     g('dr_leads_burst', false),
+      leads_gilvan:    g('dr_leads_gilvan', false),
+      leads_raphael:   g('dr_leads_raphael', false),
+    }
+  };
+
+  if (!window.fbSaveDoc) { showToast('⚠️ Firebase não conectado'); return; }
+  await window.fbSaveDoc(docId, payload);
+  closeDashRetroModal();
+  showToast('✅ ' + dateStr + ' salvo com sucesso!');
+  fbLoadHistory(); // refresh history table
+}
+
+
+// ====== HISTORY PERIOD FILTER ======
+async function filterHistByPeriod() {
+  const ini = document.getElementById('histPeriodStart').value;
+  const fim = document.getElementById('histPeriodEnd').value;
+  if (!ini || !fim) { showToast('⚠️ Selecione as duas datas'); return; }
+  if (ini > fim) { showToast('⚠️ Data inicial maior que a final!'); return; }
+  if (!window.fbGetHistory) return;
+
+  showToast('⏳ Filtrando...');
+  const all = await window.fbGetHistory();
+
+  // Filter records within period (docId is dd-mm-yyyy)
+  const filtered = all.filter(r => {
+    const p = r.docId.split('-'); // dd-mm-yyyy
+    if (p.length < 3) return false;
+    const iso = p[2] + '-' + p[1] + '-' + p[0]; // yyyy-mm-dd
+    return iso >= ini && iso <= fim;
+  });
+
+  if (!filtered.length) { showToast('❌ Sem dados nesse período'); return; }
+
+  // Update table with filtered records
+  historyCache = filtered;
+  renderFilteredHistory(filtered);
+
+  // Show period summary
+  const iniLabel = ini.split('-').reverse().join('/');
+  const fimLabel = fim.split('-').reverse().join('/');
+  showPeriodSummary(filtered, iniLabel + ' a ' + fimLabel);
+}
+
+function renderFilteredHistory(records) {
+  document.getElementById('histLoading').style.display = 'none';
+  document.getElementById('histTableWrap').style.display = 'block';
+  const tbody = document.getElementById('historyBody');
+  if (!records.length) {
+    tbody.innerHTML = '<tr><td colspan="14"><div class="empty-state"><div class="icon">📭</div><p>Nenhum registro nesse período</p></div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = records.map(r => `
+    <tr>
+      <td>${r.date}</td>
+      <td>${fmtR(r.vendido)}</td>
+      <td>${(r.entrada_pct ?? 0)}%</td>
+      <td>${fmtR(r.ticket)}</td>
+      <td>${fmtR(r.caixa)}</td>
+      <td>${fmtR(r.custo)}</td>
+      <td>${fmtR(r.tratamento)}</td>
+      <td>${r.leads ?? 0}</td>
+      <td>${r.agendamentos ?? 0}</td>
+      <td>${r.comparecimentos ?? 0}</td>
+      <td>${r.followup ?? 0}</td>
+      <td>${r.indicacoes ?? 0}</td>
+      <td>${r.reativacao ?? 0}</td>
+      <td><button onclick="askMasterPin('${r.docId}')" style="background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 10px;color:var(--text-muted);cursor:pointer;font-size:11px;font-family:Outfit,sans-serif">✏️ Editar</button></td>
+    </tr>`).join('');
+}
+
+function showPeriodSummary(records, label) {
+  // Calculate totals
+  const tot = { vendido:0, caixa:0, custo:0, tratamento:0, leads:0, agendamentos:0, comparecimentos:0, followup:0, indicacoes:0, reativacao:0 };
+  records.forEach(r => {
+    Object.keys(tot).forEach(k => tot[k] += (parseFloat(r[k]) || 0));
+  });
+  const saldo = tot.caixa - tot.custo;
+  const conv = tot.leads > 0 ? ((tot.agendamentos/tot.leads)*100).toFixed(1) : '—';
+  const show = tot.agendamentos > 0 ? ((tot.comparecimentos/tot.agendamentos)*100).toFixed(1) : '—';
+
+  // Remove existing summary if any
+  const existing = document.getElementById('periodSummary');
+  if (existing) existing.remove();
+
+  const el = document.createElement('div');
+  el.id = 'periodSummary';
+  el.style.cssText = 'margin-bottom:16px';
+  el.innerHTML = `
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden">
+      <div style="background:var(--surface2);border-bottom:1px solid var(--border);padding:12px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--mkt-color)">📊 Resumo do Período — ${label} (${records.length} dia${records.length>1?'s':''})</div>
+        <button onclick="document.getElementById('periodSummary').remove();fbLoadHistory();" style="background:transparent;border:1px solid var(--border);border-radius:6px;padding:5px 12px;color:var(--text-muted);cursor:pointer;font-size:11px;font-family:Outfit,sans-serif">✕ Limpar filtro</button>
+      </div>
+      <div style="padding:16px 20px">
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px">
+          <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">💰 Total Vendido</div><div style="font-family:'DM Mono',monospace;font-size:16px;color:var(--accent3);font-weight:500">${fmtR(tot.vendido)}</div></div>
+          <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">🏦 Total Caixa Real</div><div style="font-family:'DM Mono',monospace;font-size:16px;color:var(--accent);font-weight:500">${fmtR(tot.caixa)}</div></div>
+          <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">📤 Total Custo</div><div style="font-family:'DM Mono',monospace;font-size:16px;color:var(--accent2);font-weight:500">${fmtR(tot.custo)}</div></div>
+          <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">💵 Saldo do Período</div><div style="font-family:'DM Mono',monospace;font-size:16px;color:${saldo>=0?'var(--accent)':'var(--accent2)'};font-weight:500">${(saldo>=0?'+':'')}${fmtR(saldo)}</div></div>
+          <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">💊 Total Tratamento</div><div style="font-family:'DM Mono',monospace;font-size:16px;color:var(--accent4);font-weight:500">${fmtR(tot.tratamento)}</div></div>
+          <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">🎯 Total Leads</div><div style="font-family:'DM Mono',monospace;font-size:16px;color:var(--mkt-color);font-weight:500">${tot.leads}</div></div>
+          <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">📅 Agendamentos</div><div style="font-family:'DM Mono',monospace;font-size:16px;color:var(--mkt-color);font-weight:500">${tot.agendamentos}</div></div>
+          <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">✅ Comparecimentos</div><div style="font-family:'DM Mono',monospace;font-size:16px;color:var(--mkt-color);font-weight:500">${tot.comparecimentos}</div></div>
+          <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">📈 Conv. Leads→Agend.</div><div style="font-family:'DM Mono',monospace;font-size:16px;color:var(--accent4);font-weight:500">${conv}%</div></div>
+          <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">📈 Conv. Agend.→Comp.</div><div style="font-family:'DM Mono',monospace;font-size:16px;color:var(--accent4);font-weight:500">${show}%</div></div>
+          <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">🔄 Reativações</div><div style="font-family:'DM Mono',monospace;font-size:16px;color:var(--accent3);font-weight:500">${tot.reativacao}</div></div>
+          <div><div style="font-size:10px;color:var(--text-muted);margin-bottom:4px">📞 Follow-ups</div><div style="font-family:'DM Mono',monospace;font-size:16px;color:var(--accent3);font-weight:500">${tot.followup}</div></div>
+        </div>
+      </div>
+    </div>`;
+
+  // Insert before histLoading
+  const histLoading = document.getElementById('histLoading');
+  histLoading.parentNode.insertBefore(el, histLoading);
+}
+
+// ====== THEME ======
+let isDark = true;
+function toggleTheme() {
+  isDark = !isDark;
+  document.documentElement.classList.toggle('light', !isDark);
+  document.getElementById('themeBtn').textContent = isDark ? '🌙 Escuro' : '☀️ Claro';
+  localStorage.setItem('theme', isDark ? 'dark' : 'light');
+}
+
+// ====== EXPORT ======
+let historyCache = [];
+
+const HIST_HEADERS = ['Data','Vendido','% Entrada','Ticket Médio','Caixa Real','Custo','Tratamento','Leads','Agend.','Compar.','Follow-ups','Indicações','Reativações'];
+const HIST_FIELDS  = ['date','vendido','entrada_pct','ticket','caixa','custo','tratamento','leads','agendamentos','comparecimentos','followup','indicacoes','reativacao'];
+
+function getExportRows() {
+  return historyCache.map(r => HIST_FIELDS.map(f => r[f] ?? 0));
+}
+
+function exportCSV() {
+  if (!historyCache.length) { showToast('⚠️ Sem dados para exportar'); return; }
+  const rows = [HIST_HEADERS, ...getExportRows()];
+  const csv = rows.map(r => r.map(v => `"${v}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'historico-dashboard.csv';
+  a.click(); URL.revokeObjectURL(url);
+  showToast('📄 CSV exportado!');
+}
+
+function exportXLSX() {
+  if (!historyCache.length) { showToast('⚠️ Sem dados para exportar'); return; }
+  const script = document.createElement('script');
+  script.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+  script.onload = () => {
+    const ws = XLSX.utils.aoa_to_sheet([HIST_HEADERS, ...getExportRows()]);
+    // Column widths
+    ws['!cols'] = HIST_HEADERS.map((h,i) => ({ wch: i === 0 ? 14 : 14 }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Histórico');
+    XLSX.writeFile(wb, 'historico-dashboard.xlsx');
+    showToast('📊 Excel exportado!');
+  };
+  document.head.appendChild(script);
+}
+
+// ====== INIT ======
+document.getElementById('currentDate').textContent = getTodayStr();
+// Restore theme
+const savedTheme = localStorage.getItem('theme');
+if (savedTheme === 'light') { isDark = false; document.documentElement.classList.add('light'); document.getElementById('themeBtn').textContent = '☀️ Claro'; }
+
+// Auto-clear if it's a new day
+const today = getTodayStr();
+localStorage.setItem('last_saved_date', today);
+
+// Load saved state
+loadState();
+
+// Check if saved state belongs to today — if not, zero everything
+const savedStateRaw = localStorage.getItem('daily_report_state_v2');
+const savedStateDate = localStorage.getItem('state_date');
+if (savedStateDate && savedStateDate !== today) {
+  // Different day — zero all fields
+  state = {
+    com: { vendido:0, entrada_pct:0, entrada_valor:0, ticket:0, followup:0, indicacoes:0, reativacao:0 },
+    fin: { caixa:0, custo:0 },
+    rec: { tratamento:0, indicacoes_campanha:0 },
+    mkt: { leads:0, agendamentos:0, comparecimentos:0, leads_burst:0, leads_gilvan:0, leads_raphael:0 }
+  };
+  saveState();
+  fillInputs();
+  showToast('🌅 Novo dia! Campos zerados.');
+}
+// Always stamp today's date on the state
+localStorage.setItem('state_date', today);
+
+updateOverview();
+// fbLoad is called via window 'load' event from the Firebase module above
+</script>
+
+<!-- ===== PIN OVERLAY ===== -->
+<div class="pin-overlay" id="pinOverlay" style="display:none">
+  <div class="pin-box">
+    <div class="pin-sector-icon" id="pinIcon">🔐</div>
+    <div class="pin-sector-name" id="pinSectorName">Acesso</div>
+    <div class="pin-hint">Digite a senha do setor</div>
+    <div class="pin-dots" id="pinDots">
+      <div class="pin-dot" id="pd0"></div>
+      <div class="pin-dot" id="pd1"></div>
+      <div class="pin-dot" id="pd2"></div>
+      <div class="pin-dot" id="pd3"></div>
+      <div class="pin-dot" id="pd4"></div>
+      <div class="pin-dot" id="pd5"></div>
+    </div>
+    <div class="pin-keypad">
+      <button class="pin-key" onclick="pinKey('1')">1</button>
+      <button class="pin-key" onclick="pinKey('2')">2</button>
+      <button class="pin-key" onclick="pinKey('3')">3</button>
+      <button class="pin-key" onclick="pinKey('4')">4</button>
+      <button class="pin-key" onclick="pinKey('5')">5</button>
+      <button class="pin-key" onclick="pinKey('6')">6</button>
+      <button class="pin-key" onclick="pinKey('7')">7</button>
+      <button class="pin-key" onclick="pinKey('8')">8</button>
+      <button class="pin-key" onclick="pinKey('9')">9</button>
+      <button class="pin-key del" onclick="pinDel()">⌫</button>
+      <button class="pin-key" onclick="pinKey('0')">0</button>
+      <button class="pin-key del" onclick="pinCancel()">✕</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>
